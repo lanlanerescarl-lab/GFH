@@ -678,6 +678,143 @@
   word-break: break-all;
 }
 
+/* System Settings role-permission matrix (SA.2b) */
+.sa-perm-intro {
+  margin: 0 0 var(--space-4);
+  max-width: 44rem;
+}
+
+.sa-filter-form--scope {
+  grid-template-columns: minmax(min(240px, 100%), 2fr) auto;
+}
+
+.sa-perm-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.sa-perm-card {
+  gap: var(--space-4);
+}
+
+.sa-perm-card__head {
+  align-items: flex-start;
+}
+
+.sa-perm-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.sa-perm-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.sa-perm-table th.sa-perm-col-flag,
+.sa-perm-table td.sa-perm-col-flag {
+  text-align: center;
+  width: 5.5rem;
+}
+
+.sa-perm-table th.sa-perm-col-source,
+.sa-perm-table td.sa-perm-col-source {
+  width: 8rem;
+  white-space: nowrap;
+}
+
+.sa-perm-module__name {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.sa-perm-row--error td {
+  background: var(--status-danger-bg);
+}
+
+.sa-check-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  border-radius: var(--radius-control);
+}
+
+.sa-check-cell:hover {
+  background: var(--color-surface-muted);
+}
+
+.sa-perm-checkbox {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.sa-perm-flag {
+  display: inline-block;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sa-perm-flag--yes {
+  color: var(--status-ok-ink);
+}
+
+.sa-perm-flag--no {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.sa-perm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sa-perm-reset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.sa-perm-reset-note {
+  margin: 0;
+}
+
+.sa-perm-alert {
+  padding: var(--space-3) var(--space-4);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-ink);
+  border: 1px solid var(--color-border-soft);
+  border-left: 4px solid var(--status-danger);
+  border-radius: var(--radius-control);
+}
+
+.sa-perm-alert__title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.sa-perm-alert__list {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--text-sm);
+}
+
 /* Breakpoints from docs/superadmin-design/design-brief.md (1023, 767, 480, down to 320 px) */
 @media (max-width: 1023px) {
   .sa-shell {
@@ -754,7 +891,8 @@
     padding: var(--space-4);
   }
 
-  .sa-filter-form--orgs {
+  .sa-filter-form--orgs,
+  .sa-filter-form--scope {
     grid-template-columns: 1fr;
   }
 

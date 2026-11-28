@@ -153,6 +153,8 @@ return static function (Router $router, App $app, ?Services $services = null): v
         $r->post('/users/{id}/reset-link', static fn (Request $q) => $superAdminUsers->issueResetLink($q), $groupWrite);
         $r->get('/audit', static fn (Request $q) => $superAdminAudit->index($q), $groupPage);
         $r->get('/settings', static fn (Request $q) => $superAdminSettings->index($q), $groupPage);
+        $r->post('/settings/permissions/{orgId}/{role}', static fn (Request $q) => $superAdminSettings->savePermissions($q), $groupWrite);
+        $r->post('/settings/permissions/{orgId}/{role}/reset', static fn (Request $q) => $superAdminSettings->resetPermissions($q), $groupWrite);
     });
 
     // Reading the catalog needs no sign-in; a session is opened only if the visitor already has one (for tier prices).
