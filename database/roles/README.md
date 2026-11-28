@@ -7,7 +7,7 @@ GFH uses four PostgreSQL roles so that a bug or a stolen web credential cannot c
 | `gfh_migrator` | `bin/` scripts only | Creates and alters tables, owns them |
 | `gfh_app` | Web requests to an organization database | SELECT, INSERT, UPDATE on tables. Only SELECT and INSERT on `stock_movements` and `audit_log`. DELETE only on `product_images` and `price_tiers`. Cannot change `schema_migrations` |
 | `gfh_reader` | Super Admin app | SELECT on the `org_contract` views only |
-| `gfh_core_app` | Web requests to the core database | SELECT on everything; INSERT and UPDATE on accounts, memberships, customers, addresses and reset tokens; INSERT only on `audit_log` |
+| `gfh_core_app` | Web requests to the core database | SELECT on everything; INSERT and UPDATE on accounts, memberships, customers, addresses and reset tokens; DELETE on `customer_addresses`; INSERT, UPDATE and DELETE on `organization_role_permissions`; INSERT only on `audit_log` and `login_attempts` |
 
 The append-only tables (`audit_log` in both kinds of database, and `stock_movements`) are also protected by triggers,
 so even a role that was granted UPDATE or DELETE by mistake cannot change them.

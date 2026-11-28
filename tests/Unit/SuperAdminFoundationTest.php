@@ -109,6 +109,8 @@ final class SuperAdminFoundationTest extends TestCase
             'GET /superadmin/users/new-group',
             'GET /superadmin/users/new-staff',
             'GET /superadmin/users/{id}',
+            'POST /superadmin/settings/permissions/{orgId}/{role}',
+            'POST /superadmin/settings/permissions/{orgId}/{role}/reset',
             'POST /superadmin/sign-in',
             'POST /superadmin/sign-out',
             'POST /superadmin/users/group',
@@ -128,6 +130,8 @@ final class SuperAdminFoundationTest extends TestCase
         $nonGetLabels = array_map(static fn (Route $r): string => $r->method . ' ' . $r->pattern, $nonGet);
         sort($nonGetLabels);
         $this->assertSame([
+            'POST /superadmin/settings/permissions/{orgId}/{role}',
+            'POST /superadmin/settings/permissions/{orgId}/{role}/reset',
             'POST /superadmin/sign-in',
             'POST /superadmin/sign-out',
             'POST /superadmin/users/group',
@@ -322,7 +326,7 @@ final class SuperAdminFoundationTest extends TestCase
     {
         $root = dirname(__DIR__, 2);
 
-        foreach (['css/app.css', 'js/shell.js', 'js/audit-drawer.js'] as $file) {
+        foreach (['css/app.css', 'js/shell.js', 'js/audit-drawer.js', 'js/permissions-matrix.js'] as $file) {
             $source = $root . '/templates/superadmin/assets/' . $file;
             $published = $root . '/public/assets/superadmin/' . $file;
             $this->assertFileExists($source);
@@ -333,7 +337,7 @@ final class SuperAdminFoundationTest extends TestCase
         $css = (string) file_get_contents($root . '/templates/superadmin/assets/css/app.css');
         $this->assertSame(0, preg_match('/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/', $css), 'Super Admin CSS must use CSS variables only.');
 
-        foreach (['js/shell.js', 'js/audit-drawer.js'] as $script) {
+        foreach (['js/shell.js', 'js/audit-drawer.js', 'js/permissions-matrix.js'] as $script) {
             $js = (string) file_get_contents($root . '/templates/superadmin/assets/' . $script);
             $this->assertStringNotContainsString('innerHTML', $js, 'Super Admin JS must not use innerHTML: ' . $script);
         }

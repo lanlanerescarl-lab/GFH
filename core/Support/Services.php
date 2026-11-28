@@ -19,6 +19,7 @@ use Gfh\Core\Repository\PasswordResetRepository;
 use Gfh\Core\Repository\PermissionRepository;
 use Gfh\Core\Repository\SuperAdminAuditRepository;
 use Gfh\Core\Repository\SuperAdminOrganizationRepository;
+use Gfh\Core\Repository\SuperAdminPermissionRepository;
 use Gfh\Core\Repository\SuperAdminUserRepository;
 use Gfh\Core\Repository\UserRepository;
 use Gfh\Core\Service\AccountService;
@@ -35,6 +36,7 @@ use Gfh\Core\Service\SuperAdminAuthService;
 use Gfh\Core\Service\SuperAdminNavigationService;
 use Gfh\Core\Service\SuperAdminOrganizationQueryService;
 use Gfh\Core\Service\SuperAdminOverviewService;
+use Gfh\Core\Service\SuperAdminPermissionService;
 use Gfh\Core\Service\SuperAdminUserQueryService;
 use Gfh\Core\Service\SuperAdminUserService;
 use Gfh\Core\Extension\ExtensionLoader;
@@ -378,6 +380,17 @@ final class Services
             $this->accounts(),
             $this->resets(),
             $this->permissions(),
+        ));
+    }
+
+    /** Super Admin role-permission matrix editor (SA.2b; core database only, never opens an organization database). */
+    public function superAdminPermissions(): SuperAdminPermissionService
+    {
+        return $this->once('superadmin-permissions', fn (): SuperAdminPermissionService => new SuperAdminPermissionService(
+            $this->core(),
+            new SuperAdminPermissionRepository($this->core()),
+            $this->permissions(),
+            $this->audit(),
         ));
     }
 
