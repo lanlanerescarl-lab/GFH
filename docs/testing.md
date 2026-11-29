@@ -25,6 +25,12 @@ GFH uses PHPUnit 11. Tests live in `tests/`:
    $env:GFH_TEST_ORG_URL  = "postgresql://gfh_migrator:YOUR_MIGRATOR_PASSWORD@127.0.0.1:5432/gfh_org_test?sslmode=prefer"
    ```
    The first run applies the migrations to these databases. Without the two variables, the database tests are skipped.
+4. For Super Admin reader tests (Batch SA.3a-1 onward), apply `04_grant_org.sql` once on `gfh_org_test` (after the migrations have run at least once so `org_contract` exists) and also set `GFH_TEST_READER_URL` using the `gfh_reader` password:
+   ```powershell
+   psql -h localhost -U postgres -d gfh_org_test -f database/roles/04_grant_org.sql
+   $env:GFH_TEST_READER_URL = "postgresql://gfh_reader:YOUR_READER_PASSWORD@127.0.0.1:5432/gfh_org_test?sslmode=prefer"
+   ```
+   Without `GFH_TEST_READER_URL`, the live `gfh_reader` test in `SuperAdminBatch3a1Test` is skipped while all other SA.3a-1 unit and database tests still run.
 
 ## Getting PHPUnit
 
@@ -814,3 +820,28 @@ First apply the updated core grant once on your real `gfh_core` database (`psql 
 4. **Save, live effect & Source badges:** Re-enable JavaScript, grant `Products` View + Edit to `Staff` for `demo`, and click `Save Staff permissions`. Confirm the green confirmation banner, `1 module overridden`, `Override` badge on `Products`, and `Default` on the other six modules. Open `/superadmin/audit` and inspect the new `permissions.updated` event (confirm old and new flags and no secrets). Sign in as a `demo` `Staff` user in another browser/incognito window and confirm Products editing is now allowed.
 5. **Reset to default:** Back as `super_admin` on `demo`, click `Reset to default` on `Staff`. Confirm the confirmation banner, all seven `Staff` modules return to `Default`, a `permissions.reset` audit event appears in `/superadmin/audit`, and the `demo` `Staff` user loses Products editing on reload.
 6. **Phone width (`320 px`) & keyboard:** In DevTools responsive mode at `320 px` wide, check `/superadmin/settings` on both Group defaults and an organization scope. Confirm the scope selector stacks cleanly, each role table scrolls only inside `.table-wrap` without page-level horizontal overflow, every checkbox and button is comfortable to tap (≥ 44 px), and keyboard focus rings remain visible when tabbing through checkboxes and buttons.
+
+## Batch SA.3a-1 Super Admin reader connection plumbing: the tests that check it
+
+Status: written, not run: owner check pending (no PHP, PHPUnit, or PostgreSQL available in the builder environment). Core migration `database/core/migrations/0003_org_reader_connection.sql` adds `organizations.reader_connection_encrypted text NULL`. No grant edit (`03_grant_core.sql` already grants `SELECT ON ALL TABLES IN SCHEMA public` to `gfh_core_app`). No page, route, or asset changes.
+
+- `tests/Unit/SuperAdminBatch3a1UnitTest.php` (not run — no PHP available):
+  - `#[DataProvider]` checks on `OrganizationReaderFactory::isAllowedReaderUser()` / `assertAllowedReaderUser()` accepting `gfh_reader` and `gfh_reader.<suffix>` and refusing `gfh_app`, `gfh_migrator`, `gfh_core_app`, `postgres`, `gfh_reader.`, `gfh_reader_extra`, uppercase, and empty strings.
+  - `SecretBox` + base64 ciphertext round-trip, wrong `APP_KEY` refusal, and invalid base64 refusal.
+  - `OrganizationContractReader` states: `not_connected`, `unreachable` (connect failure + decrypt failure, label `"Unreachable or paused"`, safe log containing only exception class and org slug with zero host/password/DSN/ciphertext), `contract_mismatch` (stubbed `contract_version = 2`), and `ok` across all five views (`contractInfo`, `kpis`, `orderStageCounts`, `alerts`, `measures`).
+  - Per-request memoization (connector and each view query run at most once per organization per request, including for unreachable orgs).
+  - Existing organization repositories never select `reader_connection_encrypted` or `SELECT * FROM organizations`.
+- `tests/Database/SuperAdminBatch3a1Test.php` (not run — no PHP available):
+  - Migration 0003 column check (`text`, nullable), `gfh_core_app` `SELECT` yes / `UPDATE` no privilege check, and repository isolation.
+  - `SetOrgReaderCommand` (`bin/set-org-reader.php`): refuses `--url=...` argument, non-reader usernames, and invalid URLs without leaking secrets; `--no-test` stores encrypted ciphertext that decrypts back and writes `organization.reader_set` audit entry (actor none, safe `user@host:port/database` label, no password/ciphertext); `--clear` removes it and writes `organization.reader_cleared`; CLI output never contains URL, host, password, or ciphertext.
+  - Reader states against core DB: `not_connected`, `unreachable` against a closed local port (verifying 2-second timeout bound, `"Unreachable or paused"` label, memoization, and safe log line), `contract_mismatch` (stubbed), and `Services` registration never touching the app connection.
+  - Live `gfh_reader` against `gfh_org_test` (requires `GFH_TEST_READER_URL` and `04_grant_org.sql` on `gfh_org_test`): CLI live check passes `contract_version = 1`; `OrganizationContractReader` returns `ok` on all five `org_contract` views with single-connection memoization; `SHOW default_transaction_read_only = on`, `SHOW statement_timeout = 5s`, `INSERT`/`UPDATE` fail, and `SELECT` on `public.products` and `public.schema_migrations` fails.
+
+## Owner hand-check, Batch SA.3a-1 Super Admin reader connection
+
+No Super Admin pages change in this batch; verify the migration, CLI, and `/superadmin/audit` in a browser after running the test suite:
+
+1. Run `php bin/migrate.php --core` on `gfh_core` and confirm `0003_org_reader_connection.sql` applies cleanly.
+2. Run `psql -h localhost -U postgres -d gfh_org_demo -f database/roles/04_grant_org.sql` if not already applied, then set `GFH_READER_URL` to `demo`'s `gfh_reader` URL and run `php bin/set-org-reader.php --org=demo`. Confirm it reports `passed (contract version 1)` and `Saved encrypted reader connection` without printing the URL, host, password, or ciphertext.
+3. Try running `php bin/set-org-reader.php --org=demo --no-test` with a `gfh_app` URL in `GFH_READER_URL` and confirm it refuses with exit code 1 and prints no secret.
+4. Sign in at `/superadmin/sign-in` as `super_admin`, open `/superadmin/audit`, and inspect the `organization.reader_set` event: confirm Actor is `System`, the detail shows `slug` and `reader` (`gfh_reader@host:port/database` with no password), and `/superadmin/organizations` and `/superadmin/organizations/demo` still render normally with zero secrets.

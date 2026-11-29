@@ -33,5 +33,31 @@ Every script is safe to run again. After pulling a new stage, run the migrations
 
 The full commands, with example values, are repeated in `docs/setup.md` in Stage 9.
 
+## Super Admin reader connection (each teammate and the owner)
+
+The Super Admin console reads each organization's `org_contract` views using `gfh_reader` (never `gfh_app`). Each organization database has its own `gfh_reader` password, and the owner stores each organization's reader URL encrypted in the core registry (`organizations.reader_connection_encrypted`).
+
+### What each teammate must do in their own organization database
+
+1. Run `database/roles/01_create_roles.sql` once as a superuser (with a long random `reader_password` for `gfh_reader`).
+2. Run the organization migrations (including `0005_contract_views.sql` so the `org_contract` schema and views exist).
+3. Run `database/roles/04_grant_org.sql` as a superuser on that organization database so `gfh_reader` has `CONNECT`, `USAGE` on `org_contract`, and `SELECT` on the `org_contract` views only (and no access to `public`).
+4. Share the `gfh_reader` connection URL with the owner through a private channel (never commit it to the repository). On Supabase through the pooler, the username looks like `gfh_reader.<project-ref>`:
+   `postgresql://gfh_reader.<project-ref>:YOUR_READER_PASSWORD@host::5432/postgres?sslmode=require`
+
+### How the owner stores or clears it
+
+Set `GFH_READER_URL` in the shell (or omit it to type the URL at the hidden prompt; never pass it as a command-line argument) and run the interim CLI:
+
+```powershell
+$env:GFH_READER_URL = "postgresql://gfh_reader:YOUR_READER_PASSWORD@127.0.0.1:5432/gfh_org_demo?sslmode=prefer"
+php bin/set-org-reader.php --org=demo
+Remove-Item Env:GFH_READER_URL
+```
+
+- By default, the CLI connects with a 2-second connect timeout, 5-second statement timeout, and `default_transaction_read_only = on`, checks `SELECT contract_version FROM org_contract.contract_info` (expecting version `1`), encrypts the URL with `APP_KEY`, stores it in `organizations.reader_connection_encrypted`, and writes a core `audit_log` entry (`organization.reader_set`) with no password.
+- Pass `--no-test` to store a URL without connecting first (for example while a remote database is paused).
+- Pass `--clear` (`php bin/set-org-reader.php --org=demo --clear`) to remove the stored reader URL and record `organization.reader_cleared`.
+
 Managed hosting: confirm in the host's current documentation how its own API roles (for example `anon` and `authenticated`
 on Supabase) are restricted. The grant scripts revoke their table rights but do not replace that check.

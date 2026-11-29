@@ -14,6 +14,7 @@ use Gfh\Core\Repository\CustomerAccountRepository;
 use Gfh\Core\Repository\CustomerAddressRepository;
 use Gfh\Core\Repository\LoginAttemptRepository;
 use Gfh\Core\Repository\MembershipRepository;
+use Gfh\Core\Repository\OrganizationReaderRepository;
 use Gfh\Core\Repository\OrganizationRepository;
 use Gfh\Core\Repository\PasswordResetRepository;
 use Gfh\Core\Repository\PermissionRepository;
@@ -27,6 +28,8 @@ use Gfh\Core\Service\AdminNavigationService;
 use Gfh\Core\Service\AuditService;
 use Gfh\Core\Service\AuthService;
 use Gfh\Core\Service\CustomerAccountService;
+use Gfh\Core\Service\OrganizationContractReader;
+use Gfh\Core\Service\OrganizationReaderFactory;
 use Gfh\Core\Service\PasswordResetService;
 use Gfh\Core\Service\PermissionService;
 use Gfh\Core\Service\ShopAccountMenuService;
@@ -391,6 +394,25 @@ final class Services
             new SuperAdminPermissionRepository($this->core()),
             $this->permissions(),
             $this->audit(),
+        ));
+    }
+
+    /** Encrypted read-only organization reader connection factory (SA.3a-1; gfh_reader only, never uses app connection). */
+    public function organizationReaderFactory(): OrganizationReaderFactory
+    {
+        return $this->once('superadmin-reader-factory', fn (): OrganizationReaderFactory => new OrganizationReaderFactory(
+            new OrganizationReaderRepository($this->core()),
+            $this->app->config(),
+            $this->app->logger(),
+        ));
+    }
+
+    /** Read-only Super Admin org_contract view reader (SA.3a-1; memoized per request, never writes to an org database). */
+    public function organizationContractReader(): OrganizationContractReader
+    {
+        return $this->once('superadmin-contract-reader', fn (): OrganizationContractReader => new OrganizationContractReader(
+            $this->organizationReaderFactory(),
+            $this->app->logger(),
         ));
     }
 
