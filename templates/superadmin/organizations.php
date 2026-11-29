@@ -1,6 +1,6 @@
 <?php
 /**
- * Organizations list (/superadmin/organizations) — SA.1b.
+ * Organizations list (/superadmin/organizations) — SA.1b, SA.3a-2.
  *
  * Extension point (registration module):
  *   Named slot: page-header `actionsHtml` (renders inside `.page-header__actions` in `partials/page-header.php`).
@@ -112,7 +112,13 @@ $this->end();
                             <span class="sa-cell-sub">Template <?= $org['template_version'] !== null ? '<code class="sa-mono">' . $this->e((string) $org['template_version']) . '</code>' : '—' ?></span>
                         </span>
                     </td>
-                    <td><span class="sa-muted"><?= $this->e((string) $org['freshness_label']) ?></span></td>
+                    <td>
+<?php if (($org['freshness_state'] ?? 'not_connected') === 'ok'): ?>
+                        <span class="sa-freshness-time sa-cell-nowrap"><?= $this->e((string) $org['freshness_label']) ?></span>
+<?php else: ?>
+                        <?= $this->partial('partials/badge', ['label' => (string) $org['freshness_label'], 'tone' => (string) ($org['freshness_tone'] ?? 'neutral')]) ?>
+<?php endif; ?>
+                    </td>
                 </tr>
 <?php endforeach; ?>
             </tbody>
