@@ -76,17 +76,19 @@ final class OrganizationRepository
         string $dbSchema,
         array $branding,
         array $features,
+        string $status = 'active',
     ): Organization {
-        Database::transaction($this->core, function (\PDO $pdo) use ($slug, $name, $shortName, $connectionEncrypted, $dbSchema, $branding, $features): void {
+        Database::transaction($this->core, function (\PDO $pdo) use ($slug, $name, $shortName, $status, $connectionEncrypted, $dbSchema, $branding, $features): void {
             $insert = $pdo->prepare(
-                'INSERT INTO organizations (slug, name, short_name, connection_encrypted, db_schema, branding) '
-                . "VALUES (:slug, :name, :short_name, decode(:connection, 'hex'), :db_schema, CAST(:branding AS jsonb)) "
+                'INSERT INTO organizations (slug, name, short_name, status, connection_encrypted, db_schema, branding) '
+                . "VALUES (:slug, :name, :short_name, :status, decode(:connection, 'hex'), :db_schema, CAST(:branding AS jsonb)) "
                 . 'RETURNING id',
             );
             $insert->execute([
                 'slug' => $slug,
                 'name' => $name,
                 'short_name' => $shortName,
+                'status' => $status,
                 'connection' => bin2hex($connectionEncrypted),
                 'db_schema' => $dbSchema,
                 'branding' => json_encode((object) $branding, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),

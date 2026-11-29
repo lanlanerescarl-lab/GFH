@@ -130,7 +130,10 @@ final class PermissionTest extends DatabaseTestCase
         $plain = $this->kit->staff('plain@example.test');
 
         $this->assertTrue($this->kit->permissions->can($superAdmin, null, 'users_access', 'edit'));
+        $this->assertTrue($this->kit->permissions->can($superAdmin, null, 'organizations', 'edit'));
+        $this->assertFalse($this->kit->permissions->can($superAdmin, null, 'organizations', 'delete'));
         $this->assertFalse($this->kit->permissions->can($superAdmin, null, 'audit_log', 'edit'));
+        $this->assertFalse($this->kit->permissions->can($viewer, null, 'organizations', 'edit'));
         $this->assertFalse($this->kit->permissions->can($viewer, null, 'users_access', 'edit'));
         $this->assertFalse($this->kit->permissions->can($plain, null, 'overview', 'view'));
         $this->assertFalse($this->kit->permissions->can($superAdmin, null, 'products', 'view'), 'an operations module is not a group page');

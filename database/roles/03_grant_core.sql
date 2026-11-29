@@ -21,6 +21,8 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO gfh_core_app;
 GRANT INSERT, UPDATE ON users, memberships, customers, customer_addresses, password_reset_tokens TO gfh_core_app;
 GRANT DELETE ON customer_addresses TO gfh_core_app;        -- a customer may remove a saved address
 GRANT INSERT, UPDATE, DELETE ON organization_role_permissions TO gfh_core_app; -- Super Admin role-permission overrides
+GRANT INSERT ON organizations, organization_features TO gfh_core_app;       -- Super Admin organization registration
+GRANT UPDATE (status, reader_connection_encrypted) ON organizations TO gfh_core_app; -- Super Admin status and reader connection only
 GRANT INSERT ON audit_log, login_attempts TO gfh_core_app;                  -- insert only: the audit log and sign-in log are append-only
 
 -- Managed hosting: Supabase's own API roles must not reach these tables.

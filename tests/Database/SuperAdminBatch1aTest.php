@@ -132,7 +132,7 @@ final class SuperAdminBatch1aTest extends DatabaseTestCase
         $this->assertStringContainsString('src="/assets/superadmin/js/shell.js"', $saBody);
 
         if ($path === '/superadmin/organizations') {
-            $this->assertStringNotContainsString('New organization', $saBody);
+            $this->assertStringContainsString('New organization', $saBody);
         }
 
         $gvResponse = $this->request($this->browser($viewer->id), 'GET', $path);
@@ -143,6 +143,9 @@ final class SuperAdminBatch1aTest extends DatabaseTestCase
         $this->assertStringContainsString('Carlo Reyes', $gvBody);
         $this->assertStringContainsString('Group Viewer', $gvBody);
         $this->assertStringContainsString('View only', $gvBody);
+        if ($path === '/superadmin/organizations') {
+            $this->assertStringNotContainsString('New organization', $gvBody);
+        }
         if ($isPlaceholder) {
             $this->assertStringContainsString('This page is built in a later batch.', $gvBody);
         } else {

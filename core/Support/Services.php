@@ -8,6 +8,7 @@ use Gfh\Core\App;
 use Gfh\Core\Auth\Csrf;
 use Gfh\Core\Auth\PasswordPolicy;
 use Gfh\Core\Auth\Session;
+use Gfh\Core\Database\ConnectionTargetGuard;
 use Gfh\Core\Database\Database;
 use Gfh\Core\Http\Request;
 use Gfh\Core\Repository\CustomerAccountRepository;
@@ -30,6 +31,7 @@ use Gfh\Core\Service\AuthService;
 use Gfh\Core\Service\CustomerAccountService;
 use Gfh\Core\Service\OrganizationContractReader;
 use Gfh\Core\Service\OrganizationReaderFactory;
+use Gfh\Core\Service\OrganizationRegistry;
 use Gfh\Core\Service\PasswordResetService;
 use Gfh\Core\Service\PermissionService;
 use Gfh\Core\Service\ShopAccountMenuService;
@@ -40,10 +42,12 @@ use Gfh\Core\Service\SuperAdminNavigationService;
 use Gfh\Core\Service\SuperAdminOrganizationQueryService;
 use Gfh\Core\Service\SuperAdminOverviewService;
 use Gfh\Core\Service\SuperAdminPermissionService;
+use Gfh\Core\Service\SuperAdminProvisioningService;
 use Gfh\Core\Service\SuperAdminUserQueryService;
 use Gfh\Core\Service\SuperAdminUserService;
 use Gfh\Core\Extension\ExtensionLoader;
 use Gfh\Core\Hooks\Hooks;
+use Gfh\Core\Security\SecretBox;
 use Gfh\Core\Tenancy\Tenant;
 use Gfh\Core\Tenancy\TenantResolver;
 use Gfh\Core\View\AppView;
@@ -68,6 +72,8 @@ final class Services
      * @param array<string, Session>|null    $testSessions         test-only in-memory sessions keyed by scope ('staff', 'customer')
      * @param (\Closure(): \PDO)|null        $orgConnectionFactory optional test-only factory invoked if an org database is ever requested
      * @param (\Closure(\Gfh\Core\Database\ConnectionString, string): \PDO)|null $orgReaderConnector optional test-only reader connector
+     * @param (\Closure(\Gfh\Core\Database\ConnectionString, string): \PDO)|null $orgAppCheckConnector optional test-only app check connector
+     * @param (\Closure(string): list<string>)|null $dnsResolver optional test-only DNS resolver for ConnectionTargetGuard
      */
     public function __construct(
         private readonly App $app,
@@ -78,6 +84,8 @@ final class Services
         private readonly ?array $testSessions = null,
         private readonly ?\Closure $orgConnectionFactory = null,
         private readonly ?\Closure $orgReaderConnector = null,
+        private readonly ?\Closure $orgAppCheckConnector = null,
+        private readonly ?\Closure $dnsResolver = null,
     ) {
     }
 
@@ -417,6 +425,44 @@ final class Services
         return $this->once('superadmin-contract-reader', fn (): OrganizationContractReader => new OrganizationContractReader(
             $this->organizationReaderFactory(),
             $this->app->logger(),
+        ));
+    }
+
+    /** Enforces port 5432 and public-only resolved addresses in production (PM.1). */
+    public function connectionTargetGuard(): ConnectionTargetGuard
+    {
+        return $this->once('connection-target-guard', fn (): ConnectionTargetGuard => new ConnectionTargetGuard(
+            $this->app->config(),
+            $this->dnsResolver,
+        ));
+    }
+
+    /** Organization registry writer (core DB only). */
+    public function organizationRegistry(): OrganizationRegistry
+    {
+        return $this->once('organization-registry', fn (): OrganizationRegistry => new OrganizationRegistry(
+            $this->organizations(),
+            SecretBox::fromConfig($this->app->config()),
+        ));
+    }
+
+    /** Super Admin organization registration and setup verification service (PM.1; core DB writes only). */
+    public function superAdminProvisioning(): SuperAdminProvisioningService
+    {
+        return $this->once('superadmin-provisioning', fn (): SuperAdminProvisioningService => new SuperAdminProvisioningService(
+            $this->core(),
+            $this->organizations(),
+            new OrganizationReaderRepository($this->core()),
+            new SuperAdminOrganizationRepository($this->core()),
+            $this->organizationRegistry(),
+            $this->permissions(),
+            $this->audit(),
+            $this->connectionTargetGuard(),
+            $this->app->config(),
+            $this->app->logger(),
+            $this->app->path(),
+            $this->orgAppCheckConnector,
+            $this->orgReaderConnector,
         ));
     }
 
