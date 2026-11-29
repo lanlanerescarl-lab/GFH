@@ -121,7 +121,8 @@ final class SuperAdminBatch1bUnitTest extends TestCase
 
     public function testAuditDetailTruncatesLongValues(): void
     {
-        $long = str_repeat('A', 350);
+        // Use ordinary spaced prose so the value is truncated rather than masked as a 32-char token run (PM.1).
+        $long = trim(str_repeat('ordinary note ', 30));
         $pairs = SuperAdminAuditQueryService::redactAndFlattenDetail(['note' => $long]);
 
         $this->assertCount(1, $pairs);

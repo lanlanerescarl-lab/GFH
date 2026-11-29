@@ -16,7 +16,9 @@ use Gfh\Core\Tenancy\Organization;
 final class OrganizationRegistry
 {
     /** First path segments that already mean something else. */
-    public const RESERVED_SLUGS = ['health', 'api', 'media', 'assets', 'superadmin', '_skeleton'];
+    public const RESERVED_SLUGS = ['health', 'api', 'media', 'assets', 'superadmin', '_skeleton', 'new'];
+
+    public const VALID_STATUSES = ['active', 'suspended', 'archived'];
 
     public function __construct(
         private readonly OrganizationRepository $repository,
@@ -37,6 +39,7 @@ final class OrganizationRegistry
         string $dbSchema = 'public',
         array $branding = [],
         array $features = [],
+        string $status = 'active',
     ): Organization {
         $slug = $this->assertSlug($slug);
         $name = trim($name);
@@ -49,6 +52,10 @@ final class OrganizationRegistry
             throw new \InvalidArgumentException('The short name must be 1 to 30 characters.');
         }
         $this->assertDbSchema($dbSchema);
+
+        if (!in_array($status, self::VALID_STATUSES, true)) {
+            throw new \InvalidArgumentException('The status must be active, suspended or archived.');
+        }
 
         foreach ($features as $feature) {
             if (preg_match('/^[a-z][a-z0-9_]{0,40}$/', $feature) !== 1) {
@@ -68,6 +75,7 @@ final class OrganizationRegistry
             $dbSchema,
             $branding,
             array_values(array_unique($features)),
+            $status,
         );
     }
 

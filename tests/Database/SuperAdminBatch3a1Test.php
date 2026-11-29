@@ -151,13 +151,13 @@ final class SuperAdminBatch3a1Test extends DatabaseTestCase
         $this->assertSame('text', $column['data_type']);
         $this->assertSame('YES', $column['is_nullable']);
 
-        // Verify gfh_core_app can SELECT the new column without needing an UPDATE grant.
+        // Verify gfh_core_app can SELECT reader_connection_encrypted and still cannot UPDATE connection_encrypted (PM.1 grants column-level UPDATE on status and reader_connection_encrypted).
         $roleExists = (bool) $this->core->query("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gfh_core_app')")->fetchColumn();
         if ($roleExists) {
             $canSelect = (bool) $this->core->query("SELECT has_column_privilege('gfh_core_app', 'organizations', 'reader_connection_encrypted', 'SELECT')")->fetchColumn();
-            $canUpdate = (bool) $this->core->query("SELECT has_column_privilege('gfh_core_app', 'organizations', 'reader_connection_encrypted', 'UPDATE')")->fetchColumn();
+            $canUpdateAppConn = (bool) $this->core->query("SELECT has_column_privilege('gfh_core_app', 'organizations', 'connection_encrypted', 'UPDATE')")->fetchColumn();
             $this->assertTrue($canSelect, 'gfh_core_app must be able to SELECT organizations.reader_connection_encrypted.');
-            $this->assertFalse($canUpdate, 'gfh_core_app must NOT be able to UPDATE organizations.reader_connection_encrypted.');
+            $this->assertFalse($canUpdateAppConn, 'gfh_core_app must NOT be able to UPDATE organizations.connection_encrypted.');
         }
 
         // Existing SuperAdminOrganizationRepository must never return reader_connection_encrypted.

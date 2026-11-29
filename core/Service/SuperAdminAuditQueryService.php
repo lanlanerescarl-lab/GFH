@@ -21,6 +21,12 @@ final class SuperAdminAuditQueryService
     public const MAX_VALUE_LENGTH = 200;
     public const MAX_SUMMARY_LENGTH = 160;
     public const REDACTED_KEY_PATTERN = '/password|token|hash|secret|connection/i';
+    public const HIDDEN_VALUE = '[hidden]';
+    private const SENSITIVE_VALUE_PATTERNS = [
+        '/postgres(?:ql)?:\/\//i',
+        '/(?:password|token)=/i',
+        '/[A-Za-z0-9_+\/=-]{32,}/',
+    ];
 
     public function __construct(
         private readonly SuperAdminAuditRepository $audit,
@@ -258,9 +264,10 @@ final class SuperAdminAuditQueryService
                 continue;
             }
 
+            $masked = self::maskSensitiveValue(self::scalarToString($value));
             $pairs[] = [
                 'key' => $fullKey,
-                'value' => self::truncate(self::scalarToString($value), self::MAX_VALUE_LENGTH),
+                'value' => self::truncate($masked, self::MAX_VALUE_LENGTH),
             ];
         }
 
@@ -270,6 +277,22 @@ final class SuperAdminAuditQueryService
     public static function isRedactedKey(string $key): bool
     {
         return preg_match(self::REDACTED_KEY_PATTERN, $key) === 1;
+    }
+
+    public static function isSensitiveValue(string $value): bool
+    {
+        foreach (self::SENSITIVE_VALUE_PATTERNS as $pattern) {
+            if (preg_match($pattern, $value) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static function maskSensitiveValue(string $value): string
+    {
+        return self::isSensitiveValue($value) ? self::HIDDEN_VALUE : $value;
     }
 
     /** @return array{0: string, 1: string} [manila, utc] */
@@ -325,6 +348,8 @@ final class SuperAdminAuditQueryService
             }
             if (is_array($value)) {
                 $clean[$key] = self::stripRedactedFromNested($value);
+            } elseif (is_string($value)) {
+                $clean[$key] = self::maskSensitiveValue($value);
             } else {
                 $clean[$key] = $value;
             }

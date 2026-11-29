@@ -279,7 +279,7 @@ final class SuperAdminBatch1bTest extends DatabaseTestCase
         $this->assertStringContainsString('batches', $allBody);
         $this->assertStringContainsString('care_notes', $allBody);
         $this->assertStringContainsString('Not connected', $allBody);
-        $this->assertStringNotContainsString('New organization', $allBody);
+        $this->assertStringContainsString('New organization', $allBody);
 
         // Status filter.
         $suspendedResp = $this->get($browser, '/superadmin/organizations', ['status' => 'suspended']);
@@ -471,7 +471,7 @@ final class SuperAdminBatch1bTest extends DatabaseTestCase
             'postgresql://leak_user:leak_pass@10.0.0.5:5432/leak_db',
         );
 
-        $longNote = str_repeat('X', 320);
+        $longNote = trim(str_repeat('ordinary note ', 30));
         $this->seedAuditEvent(
             '2026-11-26T16:30:00+00:00',
             'security.test',
@@ -526,7 +526,7 @@ final class SuperAdminBatch1bTest extends DatabaseTestCase
         $this->assertStringContainsString('&lt;script&gt;alert(&quot;detail&quot;)&lt;/script&gt;', $auditBody);
         $this->assertStringContainsString('&lt;script&gt;alert(&quot;actor&quot;)&lt;/script&gt;', $auditBody);
         $this->assertStringContainsString('visible-safe-value', $auditBody);
-        $this->assertStringContainsString(str_repeat('X', 200) . '…', $auditBody);
+        $this->assertStringContainsString(substr($longNote, 0, 200) . '…', $auditBody);
         $this->assertStringNotContainsString($longNote, $auditBody);
         $this->assertStringNotContainsString('>password_hash<', $auditBody);
         $this->assertStringNotContainsString('>connection_string<', $auditBody);

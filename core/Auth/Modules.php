@@ -26,12 +26,12 @@ final class Modules
 
     /**
      * What each group role may do on each group page, as [view, edit, delete].
-     * The audit log is append-only, so nobody edits it; oversight pages are read-only for everyone.
+     * The audit log is append-only, so nobody edits it; Group Viewers are read-only everywhere.
      */
     private const GROUP = [
         'super_admin' => [
             'overview' => [true, false, false],
-            'organizations' => [true, false, false],
+            'organizations' => [true, true, false],
             'consolidated_reports' => [true, false, false],
             'users_access' => [true, true, true],
             'audit_log' => [true, false, false],

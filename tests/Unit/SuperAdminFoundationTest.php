@@ -101,7 +101,9 @@ final class SuperAdminFoundationTest extends TestCase
             'GET /superadmin',
             'GET /superadmin/audit',
             'GET /superadmin/organizations',
+            'GET /superadmin/organizations/new',
             'GET /superadmin/organizations/{slug}',
+            'GET /superadmin/organizations/{slug}/setup',
             'GET /superadmin/reports',
             'GET /superadmin/settings',
             'GET /superadmin/sign-in',
@@ -109,6 +111,7 @@ final class SuperAdminFoundationTest extends TestCase
             'GET /superadmin/users/new-group',
             'GET /superadmin/users/new-staff',
             'GET /superadmin/users/{id}',
+            'POST /superadmin/organizations',
             'POST /superadmin/settings/permissions/{orgId}/{role}',
             'POST /superadmin/settings/permissions/{orgId}/{role}/reset',
             'POST /superadmin/sign-in',
@@ -130,6 +133,7 @@ final class SuperAdminFoundationTest extends TestCase
         $nonGetLabels = array_map(static fn (Route $r): string => $r->method . ' ' . $r->pattern, $nonGet);
         sort($nonGetLabels);
         $this->assertSame([
+            'POST /superadmin/organizations',
             'POST /superadmin/settings/permissions/{orgId}/{role}',
             'POST /superadmin/settings/permissions/{orgId}/{role}/reset',
             'POST /superadmin/sign-in',

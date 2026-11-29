@@ -58,6 +58,20 @@ final class OrganizationRegistryTest extends DatabaseTestCase
         $registry->register('dup-org', 'Another Org', 'AN', $connection);
     }
 
+    public function testRegisterRefusesReservedNewSlugAndSupportsOptionalSuspendedStatus(): void
+    {
+        $box = SecretBox::fromEncodedKey('base64:' . base64_encode(random_bytes(32)));
+        $registry = new OrganizationRegistry(new OrganizationRepository($this->core), $box);
+        $connection = ConnectionString::parse('postgresql://gfh_app:secret@127.0.0.1:5432/gfh_org_test?sslmode=prefer');
+
+        $suspended = $registry->register('pm1-susp-org', 'Suspended Org', 'SO', $connection, 'public', [], [], 'suspended');
+        $this->assertSame('suspended', $suspended->status);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('"new" is reserved and cannot be an organization slug.');
+        $registry->register('new', 'New Org', 'NEW', $connection);
+    }
+
     public function testUpdateConnectionReencryptsWithNewKeyAndPreservesOrganizationState(): void
     {
         $repository = new OrganizationRepository($this->core);

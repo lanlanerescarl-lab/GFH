@@ -7,7 +7,7 @@ GFH uses four PostgreSQL roles so that a bug or a stolen web credential cannot c
 | `gfh_migrator` | `bin/` scripts only | Creates and alters tables, owns them |
 | `gfh_app` | Web requests to an organization database | SELECT, INSERT, UPDATE on tables. Only SELECT and INSERT on `stock_movements` and `audit_log`. DELETE only on `product_images` and `price_tiers`. Cannot change `schema_migrations` |
 | `gfh_reader` | Super Admin app | SELECT on the `org_contract` views only |
-| `gfh_core_app` | Web requests to the core database | SELECT on everything; INSERT and UPDATE on accounts, memberships, customers, addresses and reset tokens; DELETE on `customer_addresses`; INSERT, UPDATE and DELETE on `organization_role_permissions`; INSERT only on `audit_log` and `login_attempts` |
+| `gfh_core_app` | Web requests to the core database | SELECT on everything; INSERT and UPDATE on accounts, memberships, customers, addresses and reset tokens; DELETE on `customer_addresses`; INSERT, UPDATE and DELETE on `organization_role_permissions`; INSERT on `organizations` and `organization_features`; column-level UPDATE on `organizations (status, reader_connection_encrypted)` only; INSERT only on `audit_log` and `login_attempts` |
 
 The append-only tables (`audit_log` in both kinds of database, and `stock_movements`) are also protected by triggers,
 so even a role that was granted UPDATE or DELETE by mistake cannot change them.
@@ -58,6 +58,23 @@ Remove-Item Env:GFH_READER_URL
 - By default, the CLI connects with a 2-second connect timeout, 5-second statement timeout, and `default_transaction_read_only = on`, checks `SELECT contract_version FROM org_contract.contract_info` (expecting version `1`), encrypts the URL with `APP_KEY`, stores it in `organizations.reader_connection_encrypted`, and writes a core `audit_log` entry (`organization.reader_set`) with no password.
 - Pass `--no-test` to store a URL without connecting first (for example while a remote database is paused).
 - Pass `--clear` (`php bin/set-org-reader.php --org=demo --clear`) to remove the stored reader URL and record `organization.reader_cleared`.
+
+## Registering an organization from the Super Admin
+
+The Super Admin registration form (`/superadmin/organizations/new`, Batch PM.1) writes only to the core registry (`organizations`, `organization_features`, and `audit_log`) with initial status `suspended`. It never creates a database, never runs migrations, and never writes to an organization database.
+
+Before opening the form, someone with database administrator rights must prepare the organization's PostgreSQL database:
+
+1. Create the empty organization database.
+2. Run `database/roles/01_create_roles.sql` once per database server (with unique, long random passwords for `gfh_migrator`, `gfh_app`, and `gfh_reader`).
+3. Run `database/roles/02_prepare_database.sql` on the new organization database.
+
+The form requires two PostgreSQL connection URLs on port `5432` (in production, hosts must resolve only to public IP addresses):
+
+- **Application database URL (`gfh_app`):** username `gfh_app` or `gfh_app.<suffix>` (for example a Supabase pooler username). Tested read-only with `SELECT current_user` and stored encrypted in `organizations.connection_encrypted`.
+- **Reader database URL (`gfh_reader`):** username `gfh_reader` or `gfh_reader.<suffix>`. Tested read-only with `to_regclass('org_contract.contract_info')` (and `SELECT contract_version` when present) and stored encrypted in `organizations.reader_connection_encrypted`.
+
+After registration, the setup page (`/superadmin/organizations/{slug}/setup`) shows whether migrations are pending or ready and gives the exact `MIGRATOR_URL_<SLUG>`, `php bin/migrate.php --org=<slug>`, and `database/roles/04_grant_org.sql` commands to run before activating the organization (PM.2). Ensure `database/roles/03_grant_core.sql` has been rerun on the core database (local, test, and production) so `gfh_core_app` holds the PM.1 `INSERT` and column-level `UPDATE` grants.
 
 Managed hosting: confirm in the host's current documentation how its own API roles (for example `anon` and `authenticated`
 on Supabase) are restricted. The grant scripts revoke their table rights but do not replace that check.
