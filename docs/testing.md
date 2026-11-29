@@ -845,3 +845,34 @@ No Super Admin pages change in this batch; verify the migration, CLI, and `/supe
 2. Run `psql -h localhost -U postgres -d gfh_org_demo -f database/roles/04_grant_org.sql` if not already applied, then set `GFH_READER_URL` to `demo`'s `gfh_reader` URL and run `php bin/set-org-reader.php --org=demo`. Confirm it reports `passed (contract version 1)` and `Saved encrypted reader connection` without printing the URL, host, password, or ciphertext.
 3. Try running `php bin/set-org-reader.php --org=demo --no-test` with a `gfh_app` URL in `GFH_READER_URL` and confirm it refuses with exit code 1 and prints no secret.
 4. Sign in at `/superadmin/sign-in` as `super_admin`, open `/superadmin/audit`, and inspect the `organization.reader_set` event: confirm Actor is `System`, the detail shows `slug` and `reader` (`gfh_reader@host:port/database` with no password), and `/superadmin/organizations` and `/superadmin/organizations/demo` still render normally with zero secrets.
+
+## Batch SA.3a-2 Super Admin organization health pages: the tests that check it
+
+Status: written, not run: owner check pending (no PHP, PHPUnit, or PostgreSQL available in the builder environment). No migration, no grant edit, no new route, no change to the reader service, and no new JavaScript. Owner must run `php bin/publish-assets.php` to publish `templates/superadmin/assets/css/app.css`.
+
+- `tests/Unit/SuperAdminBatch3a2UnitTest.php` (not run — no PHP available):
+  - `SuperAdminOrganizationQueryService::presentFreshness()` and state/group/severity/numeric formatting: `ok` formats `as_of` in `Asia/Manila` (including UTC 16:30 -> next day 00:30), non-ok states map to `"Not connected"`, `"Unreachable or paused"`, and `"Contract mismatch"` with distinct tones.
+  - `SuperAdminOrganizationQueryService::list()` and `detail()` refuse non-group, inactive, and pending actors (403) before contacting the reader; unknown/malformed slugs return 404 without contacting the reader.
+  - When `contractInfo()` is non-ok (`not_connected`, `unreachable`, `contract_mismatch`), `detail()` returns the top notice and never queries `kpis`, `order_stage_counts`, `measures`, or `alerts`.
+  - Alert grouping orders `critical` before `warning` before other severities and preserves counts; numeric strings format without floats.
+  - `templates/superadmin/assets/css/app.css` stays token-only (no raw hex, `rgb()`, or `hsl()`).
+- `tests/Database/SuperAdminBatch3a2Test.php` (not run — no PHP available):
+  - Isolation across multiple organizations (connected, unreachable, contract mismatch, and not connected): `/superadmin/organizations` and `/superadmin/organizations/{slug}` both return HTTP 200, show the right freshness/notice for broken organizations, and show live data for connected ones.
+  - Every non-ok state (`not_connected`, `unreachable`, `contract_mismatch`) renders its single top notice while keeping registry facts; `ok` renders Contract health, KPIs, Order progress, Extension measures, and Active alerts (grouped by severity) both with populated rows and with each empty state (`No active alerts`, `No order-stage rows yet`, `No extension measures`).
+  - Output escaping holds for hostile `<script>` / quote payloads in alert messages, measure labels/units, and stage labels.
+  - Zero connection strings, hosts, passwords, or ciphertexts appear in any HTTP response or application log; role matrix holds (`super_admin` and `group_viewer` see the same read-only pages, org roles get 403, guests/customers redirect to sign-in).
+  - Each organization is contacted at most once per request on both the list and detail pages; no write SQL (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`) is ever prepared or executed on an organization database, and the app connection factory is never called.
+
+## Browser hand-check, Batch SA.3a-2 Super Admin organization health pages
+
+First run `php bin/publish-assets.php`, start the server (`php -S localhost:8000 -t public`), and sign in at `/superadmin/sign-in` as a `super_admin` (then repeat a quick pass as `group_viewer` to confirm the "View only" banner stays visible and the same read-only health data renders).
+
+1. **Organizations list (`/superadmin/organizations`):** With `demo` connected via `php bin/set-org-reader.php --org=demo` (and optionally a second organization with no reader URL or an unreachable URL), confirm `demo`'s **Data freshness** cell shows a timestamp in `Asia/Manila` while an unconnected org shows the `Not connected` badge (and an unreachable one shows `Unreachable or paused`) without breaking the page.
+2. **Connected organization detail (`/superadmin/organizations/demo`):** Open `demo`. Confirm **General information** still renders at the top, followed by:
+   - **Contract health**: `Connected` badge, contract version `v1`, organization migration version (e.g. `v7`), and refreshed time in `Asia/Manila`.
+   - **KPIs**: operational KPI cards with `Current snapshot, not filtered by the period.` and `As of ... Asia/Manila` (no sales figures or charts).
+   - **Order progress**: table showing each organization-defined stage label next to its `Mapped group` badge (`Open`, `In progress`, `Complete`) and order count.
+   - **Extension measures**: table of extension measures or the `No extension measures` empty state.
+   - **Active alerts**: alerts grouped by severity (`Critical` before `Warning`) or the `No active alerts` empty state.
+3. **Unconnected / unreachable organization detail:** Open an organization whose reader URL is cleared (or temporarily run `php bin/set-org-reader.php --org=demo --clear` and reload). Confirm one top notice (`Not connected` or `Unreachable or paused`) appears above **General information**, all registry metadata stays visible, and no health cards or secret details appear. Restore `demo`'s reader URL afterwards.
+4. **Phone width (`320 px`) & keyboard:** In DevTools responsive mode at `320 px` wide, check `/superadmin/organizations` and `/superadmin/organizations/demo`. Confirm KPI cards and alert cards stack cleanly, tables scroll only inside `.table-wrap` without page-level horizontal overflow, and focus rings remain visible when tabbing.

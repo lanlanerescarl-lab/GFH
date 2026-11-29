@@ -67,6 +67,7 @@ final class Services
     /**
      * @param array<string, Session>|null    $testSessions         test-only in-memory sessions keyed by scope ('staff', 'customer')
      * @param (\Closure(): \PDO)|null        $orgConnectionFactory optional test-only factory invoked if an org database is ever requested
+     * @param (\Closure(\Gfh\Core\Database\ConnectionString, string): \PDO)|null $orgReaderConnector optional test-only reader connector
      */
     public function __construct(
         private readonly App $app,
@@ -76,6 +77,7 @@ final class Services
         private readonly ?string $sessionPath = null,
         private readonly ?array $testSessions = null,
         private readonly ?\Closure $orgConnectionFactory = null,
+        private readonly ?\Closure $orgReaderConnector = null,
     ) {
     }
 
@@ -338,12 +340,13 @@ final class Services
         ));
     }
 
-    /** Read-only Super Admin organization registry queries (core DB only; never reads connection_encrypted). */
+    /** Read-only Super Admin organization registry and org_contract health queries (SA.1b, SA.3a-2). */
     public function superAdminOrganizationQueries(): SuperAdminOrganizationQueryService
     {
         return $this->once('superadmin-organizations', fn (): SuperAdminOrganizationQueryService => new SuperAdminOrganizationQueryService(
             new SuperAdminOrganizationRepository($this->core()),
             $this->permissions(),
+            $this->organizationContractReader(),
         ));
     }
 
@@ -404,6 +407,7 @@ final class Services
             new OrganizationReaderRepository($this->core()),
             $this->app->config(),
             $this->app->logger(),
+            $this->orgReaderConnector,
         ));
     }
 
