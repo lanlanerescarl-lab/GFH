@@ -132,6 +132,7 @@ final class SuperAdminOrganizationQueryService
         /** @var list<string> $features */
         $features = is_array($row['features'] ?? null) ? array_values(array_map('strval', $row['features'])) : [];
         $freshness = self::presentFreshness($contractInfo);
+        $setupBadge = self::presentSetupBadge($status, $contractInfo);
 
         return [
             'id' => (string) $row['id'],
@@ -141,6 +142,8 @@ final class SuperAdminOrganizationQueryService
             'status' => $status,
             'status_label' => self::statusLabel($status),
             'status_tone' => self::statusTone($status),
+            'setup_badge' => $setupBadge,
+            'ready_to_activate' => $setupBadge !== null && $setupBadge['ready'],
             'migration_version' => $migrationVersion,
             'migration_label' => 'v' . $migrationVersion,
             'template_version' => $templateVersion,
@@ -148,6 +151,40 @@ final class SuperAdminOrganizationQueryService
             'freshness_state' => $freshness['state'],
             'freshness_label' => $freshness['label'],
             'freshness_tone' => $freshness['tone'],
+        ];
+    }
+
+    /**
+     * Returns the setup badge for a suspended organization using the already-fetched contractInfo()
+     * result (no extra organization queries), or null for active or archived organizations.
+     *
+     * @return array{state: string, label: string, tone: string, ready: bool}|null
+     */
+    public static function presentSetupBadge(string $status, ?OrganizationContractResult $contractInfo): ?array
+    {
+        if ($status !== 'suspended') {
+            return null;
+        }
+
+        $isReady = $contractInfo !== null
+            && $contractInfo->isOk()
+            && is_array($contractInfo->data)
+            && (int) ($contractInfo->data['contract_version'] ?? 0) === OrganizationContractReader::SUPPORTED_CONTRACT_VERSION;
+
+        if ($isReady) {
+            return [
+                'state' => 'ready_to_activate',
+                'label' => 'Ready to activate',
+                'tone' => 'ok',
+                'ready' => true,
+            ];
+        }
+
+        return [
+            'state' => 'setup_pending',
+            'label' => 'Setup pending',
+            'tone' => 'warn',
+            'ready' => false,
         ];
     }
 

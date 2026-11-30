@@ -43,6 +43,12 @@ final class SuperAdminProvisioningService
     public const READER_STATE_FAILED = 'failed';
     public const READER_STATE_NOT_CONNECTED = 'not_connected';
 
+    public const READER_REASON_READY = 'ready';
+    public const READER_REASON_MIGRATIONS_PENDING = 'migrations_pending';
+    public const READER_REASON_CONTRACT_MISMATCH = 'contract_mismatch';
+    public const READER_REASON_UNREACHABLE = 'unreachable';
+    public const READER_REASON_NOT_CONNECTED = 'not_connected';
+
     public const BRANDING_COLORS = ['primary', 'primary_strong', 'background', 'ink'];
     public const BRANDING_FONTS = ['font_body', 'font_heading'];
     public const BRANDING_RADII = ['radius_card', 'radius_control'];
@@ -365,7 +371,6 @@ final class SuperAdminProvisioningService
         }
 
         $orgRecord = $this->organizations->findBySlug($slug);
-        $readerRow = $this->readerRepository->findEncryptedReaderBySlug($slug);
 
         $appCheck = [
             'status' => self::APP_STATE_FAILED,
@@ -390,45 +395,7 @@ final class SuperAdminProvisioningService
             }
         }
 
-        $readerCheck = [
-            'status' => self::READER_STATE_NOT_CONNECTED,
-            'label' => 'Not connected',
-            'tone' => 'neutral',
-            'message' => 'No reader connection is stored for this organization.',
-        ];
-        if ($readerRow !== null && $readerRow['reader_connection_encrypted'] !== null) {
-            try {
-                $binary = OrganizationReaderFactory::decodeCiphertext($readerRow['reader_connection_encrypted']);
-                $readerUrl = $this->secrets()->decrypt($binary);
-                $readerConn = ConnectionString::parse($readerUrl);
-                $guardError = $this->targetGuard->check($readerConn);
-                if ($guardError !== null) {
-                    $readerCheck = [
-                        'status' => self::READER_STATE_FAILED,
-                        'label' => 'Failed',
-                        'tone' => 'danger',
-                        'message' => $guardError,
-                    ];
-                } elseif (!OrganizationReaderFactory::isAllowedReaderUser($readerConn->user)) {
-                    $readerCheck = [
-                        'status' => self::READER_STATE_FAILED,
-                        'label' => 'Failed',
-                        'tone' => 'danger',
-                        'message' => 'The stored reader login is not an allowed gfh_reader user.',
-                    ];
-                } else {
-                    $readerCheck = $this->checkReaderConnection($readerConn, $slug);
-                }
-            } catch (\Throwable $exception) {
-                $this->logCheckFailure($slug, 'reader', $exception::class);
-                $readerCheck = [
-                    'status' => self::READER_STATE_FAILED,
-                    'label' => 'Failed',
-                    'tone' => 'danger',
-                    'message' => 'Could not verify the stored reader database connection.',
-                ];
-            }
-        }
+        $readerCheck = $this->verifyStoredReader($slug);
 
         $migrationState = match ($readerCheck['status']) {
             self::READER_STATE_READY => self::READER_STATE_READY,
@@ -468,10 +435,159 @@ final class SuperAdminProvisioningService
             'app_check' => $appCheck,
             'reader_check' => $readerCheck,
             'migration_state' => $migrationState,
+            'can_activate' => $status === 'suspended' && $readerCheck['status'] === self::READER_STATE_READY,
             'migrator_env_var' => Database::migratorSettingName($slug),
             'migrate_command' => 'php bin/migrate.php --org=' . $slug,
             'grant_script' => 'database/roles/04_grant_org.sql',
         ];
+    }
+
+    /**
+     * Activates a suspended organization once its reader reports ok with contract version 1 (PM.2).
+     *
+     * Enforces organizations:edit at the service level, updates only organizations.status from
+     * suspended to active, and writes one core audit event organization.activated in one transaction.
+     * Refuses every other state with a clear 422 message and changes nothing.
+     *
+     * @return array{id: string, slug: string, name: string, previous_status: string, status: string}
+     * @throws HttpException 403 when unauthorized, 404 when slug is unknown/malformed, 422 when not eligible
+     */
+    public function activate(StaffUser $actor, string $slug): array
+    {
+        $this->permissions->assert($actor, null, 'organizations', 'edit');
+
+        if (preg_match('/^[a-z0-9][a-z0-9-]{0,62}$/', $slug) !== 1) {
+            throw HttpException::notFound('Organization not found.');
+        }
+
+        $safeRow = $this->superAdminOrganizations->findBySlug($slug);
+        if ($safeRow === null) {
+            throw HttpException::notFound('Organization not found.');
+        }
+
+        $organizationId = (string) $safeRow['id'];
+        $organizationName = (string) $safeRow['name'];
+        $previousStatus = (string) ($safeRow['status'] ?? '');
+
+        if ($previousStatus === 'active') {
+            throw HttpException::unprocessable(
+                ['status' => 'This organization is already active.'],
+                'This organization is already active.',
+            );
+        }
+
+        if ($previousStatus === 'archived') {
+            throw HttpException::unprocessable(
+                ['status' => 'Archived organizations cannot be activated.'],
+                'Archived organizations cannot be activated.',
+            );
+        }
+
+        if ($previousStatus !== 'suspended') {
+            throw HttpException::unprocessable(
+                ['status' => 'Only suspended organizations can be activated.'],
+                'Only suspended organizations can be activated.',
+            );
+        }
+
+        $readerCheck = $this->verifyStoredReader($slug);
+        if ($readerCheck['status'] !== self::READER_STATE_READY) {
+            $message = match ($readerCheck['reason']) {
+                self::READER_REASON_NOT_CONNECTED => 'Cannot activate: no reader connection is configured for this organization.',
+                self::READER_REASON_MIGRATIONS_PENDING => 'Cannot activate: organization database migrations or grants are still pending.',
+                self::READER_REASON_CONTRACT_MISMATCH => 'Cannot activate: the organization database reports an unsupported reporting contract version.',
+                default => 'Cannot activate: the organization database is unreachable or paused.',
+            };
+
+            throw HttpException::unprocessable(['reader' => $message], $message);
+        }
+
+        Database::transaction($this->core, function () use ($actor, $organizationId, $slug, $previousStatus): void {
+            $updated = $this->organizations->activateIfSuspended($organizationId);
+            if (!$updated) {
+                throw HttpException::unprocessable(
+                    ['status' => 'This organization is no longer suspended and cannot be activated.'],
+                    'This organization is no longer suspended and cannot be activated.',
+                );
+            }
+
+            $this->audit->core(
+                'organization.activated',
+                $actor->id,
+                $organizationId,
+                'organization',
+                $organizationId,
+                [
+                    'slug' => $slug,
+                    'previous_status' => $previousStatus,
+                    'status' => 'active',
+                ],
+            );
+        });
+
+        return [
+            'id' => $organizationId,
+            'slug' => $slug,
+            'name' => $organizationName,
+            'previous_status' => $previousStatus,
+            'status' => 'active',
+        ];
+    }
+
+    /**
+     * Decrypts the stored reader URL in memory and verifies reporting contract v1 read-only.
+     *
+     * @return array{status: string, reason: string, label: string, tone: string, message: string}
+     */
+    private function verifyStoredReader(string $slug): array
+    {
+        $readerRow = $this->readerRepository->findEncryptedReaderBySlug($slug);
+        if ($readerRow === null || $readerRow['reader_connection_encrypted'] === null) {
+            return [
+                'status' => self::READER_STATE_NOT_CONNECTED,
+                'reason' => self::READER_REASON_NOT_CONNECTED,
+                'label' => 'Not connected',
+                'tone' => 'neutral',
+                'message' => 'No reader connection is stored for this organization.',
+            ];
+        }
+
+        try {
+            $binary = OrganizationReaderFactory::decodeCiphertext($readerRow['reader_connection_encrypted']);
+            $readerUrl = $this->secrets()->decrypt($binary);
+            $readerConn = ConnectionString::parse($readerUrl);
+            $guardError = $this->targetGuard->check($readerConn);
+            if ($guardError !== null) {
+                return [
+                    'status' => self::READER_STATE_FAILED,
+                    'reason' => self::READER_REASON_UNREACHABLE,
+                    'label' => 'Failed',
+                    'tone' => 'danger',
+                    'message' => $guardError,
+                ];
+            }
+            if (!OrganizationReaderFactory::isAllowedReaderUser($readerConn->user)) {
+                return [
+                    'status' => self::READER_STATE_FAILED,
+                    'reason' => self::READER_REASON_UNREACHABLE,
+                    'label' => 'Failed',
+                    'tone' => 'danger',
+                    'message' => 'The stored reader login is not an allowed gfh_reader user.',
+                ];
+            }
+
+            return $this->checkReaderConnection($readerConn, $slug);
+        } catch (\Throwable $exception) {
+            $this->logCheckFailure($slug, 'reader', $exception::class);
+
+            return [
+                'status' => self::READER_STATE_FAILED,
+                'reason' => self::READER_REASON_UNREACHABLE,
+                'label' => 'Failed',
+                'tone' => 'danger',
+                'message' => 'Could not verify the stored reader database connection.',
+            ];
+        }
     }
 
     /**
@@ -649,7 +765,7 @@ final class SuperAdminProvisioningService
         }
     }
 
-    /** @return array{status: string, label: string, tone: string, message: string} */
+    /** @return array{status: string, reason: string, label: string, tone: string, message: string} */
     private function checkReaderConnection(ConnectionString $connection, string $slug): array
     {
         try {
@@ -661,6 +777,7 @@ final class SuperAdminProvisioningService
 
             return [
                 'status' => self::READER_STATE_FAILED,
+                'reason' => self::READER_REASON_UNREACHABLE,
                 'label' => 'Failed',
                 'tone' => 'danger',
                 'message' => 'Could not connect using the reader database URL.',
@@ -670,6 +787,7 @@ final class SuperAdminProvisioningService
 
             return [
                 'status' => self::READER_STATE_FAILED,
+                'reason' => self::READER_REASON_UNREACHABLE,
                 'label' => 'Failed',
                 'tone' => 'danger',
                 'message' => 'Could not connect using the reader database URL.',
@@ -683,6 +801,7 @@ final class SuperAdminProvisioningService
             if ($regclass === false || $regclass === null || trim((string) $regclass) === '') {
                 return [
                     'status' => self::READER_STATE_MIGRATIONS_PENDING,
+                    'reason' => self::READER_REASON_MIGRATIONS_PENDING,
                     'label' => 'Migrations pending',
                     'tone' => 'warn',
                     'message' => 'Reader login connected, but org_contract.contract_info does not exist yet (migrations pending).',
@@ -695,6 +814,7 @@ final class SuperAdminProvisioningService
             if ($version !== false && $version !== null && (int) $version === OrganizationContractReader::SUPPORTED_CONTRACT_VERSION) {
                 return [
                     'status' => self::READER_STATE_READY,
+                    'reason' => self::READER_REASON_READY,
                     'label' => 'Ready',
                     'tone' => 'ok',
                     'message' => 'Reader login connected and reporting contract v1 is ready.',
@@ -703,6 +823,7 @@ final class SuperAdminProvisioningService
 
             return [
                 'status' => self::READER_STATE_FAILED,
+                'reason' => self::READER_REASON_CONTRACT_MISMATCH,
                 'label' => 'Failed',
                 'tone' => 'danger',
                 'message' => 'Reader login connected, but org_contract.contract_info did not report contract version 1.',
@@ -713,6 +834,7 @@ final class SuperAdminProvisioningService
             if (in_array($sqlState, ['3F000', '42P01', '42501'], true)) {
                 return [
                     'status' => self::READER_STATE_MIGRATIONS_PENDING,
+                    'reason' => self::READER_REASON_MIGRATIONS_PENDING,
                     'label' => 'Migrations pending',
                     'tone' => 'warn',
                     'message' => 'Reader login connected, but org_contract.contract_info is not ready yet (migrations or grants pending).',
@@ -723,6 +845,7 @@ final class SuperAdminProvisioningService
 
             return [
                 'status' => self::READER_STATE_FAILED,
+                'reason' => self::READER_REASON_UNREACHABLE,
                 'label' => 'Failed',
                 'tone' => 'danger',
                 'message' => 'Reader login connected, but the reporting contract check failed.',
@@ -732,6 +855,7 @@ final class SuperAdminProvisioningService
 
             return [
                 'status' => self::READER_STATE_FAILED,
+                'reason' => self::READER_REASON_UNREACHABLE,
                 'label' => 'Failed',
                 'tone' => 'danger',
                 'message' => 'Reader login connected, but the reporting contract check failed.',

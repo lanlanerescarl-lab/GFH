@@ -118,6 +118,21 @@ final class OrganizationRepository
     }
 
     /**
+     * Transitions a suspended organization to active, touching only the status column so the
+     * column-level UPDATE grant for gfh_core_app suffices.
+     * Returns false when the organization is no longer suspended (e.g. concurrent or stale click).
+     */
+    public function activateIfSuspended(string $organizationId): bool
+    {
+        $statement = $this->core->prepare(
+            "UPDATE organizations SET status = 'active' WHERE id = :id AND status = 'suspended'",
+        );
+        $statement->execute(['id' => $organizationId]);
+
+        return $statement->rowCount() === 1;
+    }
+
+    /**
      * Replaces only the encrypted connection (and db_schema when explicitly provided) for an existing organization.
      */
     public function updateConnection(string $organizationId, string $connectionEncrypted, ?string $dbSchema = null): void

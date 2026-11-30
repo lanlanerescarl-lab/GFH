@@ -11,8 +11,8 @@ use Gfh\Core\Http\Response;
 use Gfh\Core\Service\SuperAdminProvisioningService;
 
 /**
- * Organizations list, detail, registration form, and setup status (/superadmin/organizations).
- * List and detail require organizations:view; registration and setup require organizations:edit (PM.1).
+ * Organizations list, detail, registration form, setup status, and activation (/superadmin/organizations).
+ * List and detail require organizations:view; registration, setup, and activation require organizations:edit (PM.1, PM.2).
  */
 final class OrganizationsController extends SuperAdminPageController
 {
@@ -119,6 +119,51 @@ final class OrganizationsController extends SuperAdminPageController
         ]);
     }
 
+    public function activate(Request $request): Response
+    {
+        $staff = $this->authorize($request, 'organizations', 'edit');
+        $slug = (string) $request->param('slug', '');
+        $from = $this->text($request, 'from', 'setup');
+
+        try {
+            $activated = $this->services->superAdminProvisioning()->activate($staff, $slug);
+        } catch (HttpException $exception) {
+            if ($exception->status() === 403 || $exception->status() === 404) {
+                throw $exception;
+            }
+
+            if ($from === 'detail') {
+                $organization = $this->services->superAdminOrganizationQueries()->detail($staff, $slug);
+
+                return $this->render($request, $staff, 'organizations', 'organization-detail', [
+                    'organization' => $organization,
+                    'canEdit' => true,
+                    'activationError' => $exception->getMessage(),
+                ], $exception->status());
+            }
+
+            $setup = $this->services->superAdminProvisioning()->setupStatus($staff, $slug);
+
+            return $this->render($request, $staff, 'organizations', 'organization-setup', [
+                'setup' => $setup,
+                'activationError' => $exception->getMessage(),
+            ], $exception->status());
+        }
+
+        $this->flash(
+            $request,
+            'ok',
+            'Organization activated.',
+            sprintf('%s (%s) is now active.', $activated['name'], $activated['slug']),
+        );
+
+        $target = $from === 'detail'
+            ? $request->basePath() . '/superadmin/organizations/' . rawurlencode($activated['slug'])
+            : $request->basePath() . '/superadmin/organizations/' . rawurlencode($activated['slug']) . '/setup';
+
+        return Response::redirect($target);
+    }
+
     public function show(Request $request): Response
     {
         $staff = $this->authorize($request, 'organizations', 'view');
@@ -127,6 +172,7 @@ final class OrganizationsController extends SuperAdminPageController
 
         return $this->render($request, $staff, 'organizations', 'organization-detail', [
             'organization' => $organization,
+            'canEdit' => $this->can($staff, 'organizations', 'edit'),
         ]);
     }
 

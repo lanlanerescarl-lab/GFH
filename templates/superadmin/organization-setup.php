@@ -1,20 +1,28 @@
 <?php
 /**
- * Organization registration result and read-only setup status (/superadmin/organizations/{slug}/setup) — PM.1.
+ * Organization registration result, setup status, and activation (/superadmin/organizations/{slug}/setup) — PM.1, PM.2.
  *
  * Shows what was saved in the core registry, the live read-only status of both connections and
  * migrations (migrations_pending or ready), exact migration and grant commands when pending,
- * and a read-only "Check again" link. Never displays connection strings, hosts, passwords, or ciphertext.
+ * a read-only "Check again" link, and the Activate action once suspended + contract v1 ready.
+ * Never displays connection strings, hosts, passwords, or ciphertext.
  *
  * @var \Gfh\Core\View\SuperAdminView $this
  * @var string $basePath
  * @var array<string, mixed> $setup
+ * @var string $csrf
+ * @var string|null $activationError
  */
+$csrf ??= '';
+$activationError ??= null;
 $listUrl = $basePath . '/superadmin/organizations';
 $org = is_array($setup['organization'] ?? null) ? $setup['organization'] : [];
 $slug = (string) ($org['slug'] ?? '');
+$status = (string) ($org['status'] ?? 'suspended');
 $setupUrl = $listUrl . '/' . rawurlencode($slug) . '/setup';
 $detailUrl = $listUrl . '/' . rawurlencode($slug);
+$activateUrl = $listUrl . '/' . rawurlencode($slug) . '/activate';
+$canActivate = (bool) ($setup['can_activate'] ?? false);
 
 $appCheck = is_array($setup['app_check'] ?? null) ? $setup['app_check'] : ['status' => 'failed', 'label' => 'Failed', 'tone' => 'danger', 'message' => ''];
 $readerCheck = is_array($setup['reader_check'] ?? null) ? $setup['reader_check'] : ['status' => 'failed', 'label' => 'Failed', 'tone' => 'danger', 'message' => ''];
@@ -50,8 +58,23 @@ $this->end();
 
 <div class="sa-info-banner" role="note">
     <?= $this->partial('partials/badge', ['label' => (string) ($org['status_label'] ?? 'Suspended'), 'tone' => (string) ($org['status_tone'] ?? 'warn')]) ?>
-    <p class="sa-info-banner__text">This organization stays suspended until its database migrations and grants are complete and it is activated in a later step (PM.2). Connection URLs are stored encrypted and are never displayed.</p>
+<?php if ($status === 'active'): ?>
+    <p class="sa-info-banner__text">This organization is active. Connection URLs are stored encrypted and are never displayed.</p>
+<?php elseif ($status === 'archived'): ?>
+    <p class="sa-info-banner__text">This organization is archived and cannot be activated. Connection URLs are stored encrypted and are never displayed.</p>
+<?php elseif ($canActivate): ?>
+    <p class="sa-info-banner__text">This organization is suspended and ready to activate. Connection URLs are stored encrypted and are never displayed.</p>
+<?php else: ?>
+    <p class="sa-info-banner__text">This organization stays suspended until its database migrations and grants are complete and it is activated. Connection URLs are stored encrypted and are never displayed.</p>
+<?php endif; ?>
 </div>
+
+<?php if (is_string($activationError) && $activationError !== ''): ?>
+<div class="sa-error-summary" role="alert">
+    <p class="sa-error-summary__title">Could not activate organization</p>
+    <p class="sa-info-banner__text"><?= $this->e($activationError) ?></p>
+</div>
+<?php endif; ?>
 
 <section class="card sa-detail-card sa-section" aria-labelledby="sa-setup-saved-heading">
     <div class="card__header">
@@ -152,7 +175,21 @@ $this->end();
     </div>
 </section>
 
-<?php if ($migrationState === 'migrations_pending'): ?>
+<?php if ($status === 'active'): ?>
+<section class="card sa-detail-card sa-section" aria-labelledby="sa-setup-activated-heading">
+    <div class="card__header">
+        <div>
+            <p class="sa-kicker">Activation complete</p>
+            <h2 class="card__title" id="sa-setup-activated-heading">Organization activated</h2>
+        </div>
+        <?= $this->partial('partials/badge', ['label' => 'Active', 'tone' => 'ok']) ?>
+    </div>
+    <p class="sa-muted">This organization is now active in the core registry. Open its detail page to review its registry metadata and reporting contract health.</p>
+    <div class="sa-form-actions">
+        <a class="button sa-filter-btn" href="<?= $this->e($detailUrl) ?>">Open organization detail</a>
+    </div>
+</section>
+<?php elseif ($status === 'suspended' && $migrationState === 'migrations_pending'): ?>
 <section class="card sa-detail-card sa-section" aria-labelledby="sa-setup-steps-heading">
     <div class="card__header">
         <div>
@@ -198,15 +235,22 @@ $this->end();
         <a class="button sa-filter-btn" href="<?= $this->e($setupUrl) ?>">Check again</a>
     </div>
 </section>
-<?php elseif ($migrationState === 'ready'): ?>
+<?php elseif ($canActivate): ?>
 <section class="card sa-detail-card sa-section" aria-labelledby="sa-setup-ready-heading">
     <div class="card__header">
         <div>
             <p class="sa-kicker">Database ready</p>
             <h2 class="card__title" id="sa-setup-ready-heading">Ready for activation</h2>
         </div>
-        <?= $this->partial('partials/badge', ['label' => 'Ready', 'tone' => 'ok']) ?>
+        <?= $this->partial('partials/badge', ['label' => 'Ready to activate', 'tone' => 'ok']) ?>
     </div>
-    <p class="sa-muted">Both connections work and the reporting contract (version 1) is answering. The organization remains <strong>suspended</strong> until it is activated in PM.2.</p>
+    <p class="sa-muted">Both connections work and the reporting contract (version 1) is answering. You can activate this organization now.</p>
+    <div class="sa-form-actions">
+        <form class="sa-inline-form" method="post" action="<?= $this->e($activateUrl) ?>">
+            <input type="hidden" name="_csrf" value="<?= $this->e($csrf) ?>">
+            <input type="hidden" name="from" value="setup">
+            <button class="button sa-filter-btn" type="submit">Activate organization</button>
+        </form>
+    </div>
 </section>
 <?php endif; ?>
