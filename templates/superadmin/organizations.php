@@ -1,6 +1,6 @@
 <?php
 /**
- * Organizations list (/superadmin/organizations) — SA.1b, SA.3a-2, PM.1.
+ * Organizations list (/superadmin/organizations) — SA.1b, SA.3a-2, PM.1, PM.2.
  *
  * @var \Gfh\Core\View\SuperAdminView $this
  * @var string $basePath
@@ -16,6 +16,13 @@ $filters ??= ['q' => '', 'status' => ''];
 $canEdit ??= false;
 
 $listUrl = $basePath . '/superadmin/organizations';
+$hasSuspended = false;
+foreach ($items as $itemRow) {
+    if (($itemRow['status'] ?? '') === 'suspended') {
+        $hasSuspended = true;
+        break;
+    }
+}
 
 $this->layout('layout');
 $this->start('title');
@@ -92,7 +99,14 @@ $this->end();
                         <span class="sa-cell-sub"><?= $this->e((string) $org['short_name']) ?></span>
                     </td>
                     <td><code class="sa-mono"><?= $this->e((string) $org['slug']) ?></code></td>
-                    <td><?= $this->partial('partials/badge', ['label' => (string) $org['status_label'], 'tone' => (string) $org['status_tone']]) ?></td>
+                    <td>
+                        <div class="sa-badge-stack">
+                            <?= $this->partial('partials/badge', ['label' => (string) $org['status_label'], 'tone' => (string) $org['status_tone']]) ?>
+<?php if (is_array($org['setup_badge'] ?? null)): ?>
+                            <?= $this->partial('partials/badge', ['label' => (string) $org['setup_badge']['label'], 'tone' => (string) $org['setup_badge']['tone']]) ?>
+<?php endif; ?>
+                        </div>
+                    </td>
                     <td>
 <?php if ($org['features'] === []): ?>
                         <span class="sa-muted">None</span>
@@ -122,5 +136,8 @@ $this->end();
             </tbody>
         </table>
     </div>
+<?php if ($hasSuspended): ?>
+    <p class="sa-table-hint">A suspended organization may still be awaiting setup or may have been suspended on purpose.</p>
+<?php endif; ?>
 </section>
 <?php endif; ?>

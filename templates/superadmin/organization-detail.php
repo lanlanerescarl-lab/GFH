@@ -1,15 +1,26 @@
 <?php
 /**
- * Organization detail (/superadmin/organizations/{slug}) — SA.1b, SA.3a-2.
+ * Organization detail (/superadmin/organizations/{slug}) — SA.1b, SA.3a-2, PM.2.
  * Displays general registry information, enabled feature keys, validated branding values,
- * and read-only org_contract health panels (or a single top notice when not ok).
+ * setup badges/activation action for suspended organizations, and read-only org_contract
+ * health panels (or a single top notice when not ok).
  * Never displays connection strings, hosts, passwords, tokens, hashes, or ciphertext.
  *
  * @var \Gfh\Core\View\SuperAdminView $this
  * @var string $basePath
  * @var array<string, mixed> $organization
+ * @var bool $canEdit
+ * @var string $csrf
+ * @var string|null $activationError
  */
+$canEdit ??= false;
+$csrf ??= '';
+$activationError ??= null;
 $listUrl = $basePath . '/superadmin/organizations';
+$slug = (string) ($organization['slug'] ?? '');
+$activateUrl = $listUrl . '/' . rawurlencode($slug) . '/activate';
+$setupBadge = is_array($organization['setup_badge'] ?? null) ? $organization['setup_badge'] : null;
+$readyToActivate = (bool) ($organization['ready_to_activate'] ?? false);
 $features = is_array($organization['features'] ?? null) ? $organization['features'] : [];
 $branding = is_array($organization['branding'] ?? null) ? $organization['branding'] : [];
 $health = is_array($organization['health'] ?? null) ? $organization['health'] : [
@@ -54,6 +65,33 @@ $this->end();
     <p class="sa-info-banner__text">Existing organization registry records are read-only from this console. Connection details are never displayed.</p>
 </div>
 
+<?php if (is_string($activationError) && $activationError !== ''): ?>
+<div class="sa-error-summary" role="alert">
+    <p class="sa-error-summary__title">Could not activate organization</p>
+    <p class="sa-info-banner__text"><?= $this->e($activationError) ?></p>
+</div>
+<?php endif; ?>
+
+<?php if ($canEdit && $readyToActivate): ?>
+<section class="card sa-detail-card sa-section sa-activate-card" aria-labelledby="sa-org-activate-heading">
+    <div class="card__header">
+        <div>
+            <p class="sa-kicker">Activation</p>
+            <h2 class="card__title" id="sa-org-activate-heading">Ready to activate</h2>
+        </div>
+        <?= $this->partial('partials/badge', ['label' => 'Ready to activate', 'tone' => 'ok']) ?>
+    </div>
+    <p class="sa-muted">This suspended organization&apos;s reader reports reporting contract v1. Activating it changes its status to active.</p>
+    <div class="sa-form-actions">
+        <form class="sa-inline-form" method="post" action="<?= $this->e($activateUrl) ?>">
+            <input type="hidden" name="_csrf" value="<?= $this->e($csrf) ?>">
+            <input type="hidden" name="from" value="detail">
+            <button class="button sa-filter-btn" type="submit">Activate organization</button>
+        </form>
+    </div>
+</section>
+<?php endif; ?>
+
 <?php if (!$healthIsOk): ?>
 <?php
 $noticeTone = (string) ($health['badge_tone'] ?? 'neutral');
@@ -76,7 +114,12 @@ if (!in_array($noticeTone, ['ok', 'warn', 'danger', 'info', 'neutral'], true)) {
             <p class="sa-kicker">Registry metadata</p>
             <h2 class="card__title" id="sa-org-general-heading">General information</h2>
         </div>
-        <?= $this->partial('partials/badge', ['label' => (string) $organization['status_label'], 'tone' => (string) $organization['status_tone']]) ?>
+        <div class="sa-badge-stack">
+            <?= $this->partial('partials/badge', ['label' => (string) $organization['status_label'], 'tone' => (string) $organization['status_tone']]) ?>
+<?php if ($setupBadge !== null): ?>
+            <?= $this->partial('partials/badge', ['label' => (string) $setupBadge['label'], 'tone' => (string) $setupBadge['tone']]) ?>
+<?php endif; ?>
+        </div>
     </div>
 
     <dl class="sa-dl sa-dl--grid">
@@ -94,7 +137,17 @@ if (!in_array($noticeTone, ['ok', 'warn', 'danger', 'info', 'neutral'], true)) {
         </div>
         <div class="sa-dl__row">
             <dt>Status</dt>
-            <dd><?= $this->partial('partials/badge', ['label' => (string) $organization['status_label'], 'tone' => (string) $organization['status_tone']]) ?></dd>
+            <dd>
+                <div class="sa-badge-stack">
+                    <?= $this->partial('partials/badge', ['label' => (string) $organization['status_label'], 'tone' => (string) $organization['status_tone']]) ?>
+<?php if ($setupBadge !== null): ?>
+                    <?= $this->partial('partials/badge', ['label' => (string) $setupBadge['label'], 'tone' => (string) $setupBadge['tone']]) ?>
+<?php endif; ?>
+                </div>
+<?php if (($organization['status'] ?? '') === 'suspended'): ?>
+                <p class="sa-table-hint">A suspended organization may still be awaiting setup or may have been suspended on purpose.</p>
+<?php endif; ?>
+            </dd>
         </div>
         <div class="sa-dl__row">
             <dt>Template version</dt>

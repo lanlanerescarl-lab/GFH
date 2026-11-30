@@ -112,6 +112,7 @@ final class SuperAdminFoundationTest extends TestCase
             'GET /superadmin/users/new-staff',
             'GET /superadmin/users/{id}',
             'POST /superadmin/organizations',
+            'POST /superadmin/organizations/{slug}/activate',
             'POST /superadmin/settings/permissions/{orgId}/{role}',
             'POST /superadmin/settings/permissions/{orgId}/{role}/reset',
             'POST /superadmin/sign-in',
@@ -134,6 +135,7 @@ final class SuperAdminFoundationTest extends TestCase
         sort($nonGetLabels);
         $this->assertSame([
             'POST /superadmin/organizations',
+            'POST /superadmin/organizations/{slug}/activate',
             'POST /superadmin/settings/permissions/{orgId}/{role}',
             'POST /superadmin/settings/permissions/{orgId}/{role}/reset',
             'POST /superadmin/sign-in',
