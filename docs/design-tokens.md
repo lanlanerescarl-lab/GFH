@@ -16,6 +16,8 @@ Each app layout (`templates/{admin,shop,pos}/layout.php`) loads stylesheets in t
 5. `/assets/{app}/css/app.css` — app shell and component styles
 6. `/{org}/branding.css` — organization overrides (`BrandingCss::build()`), loaded last so valid branding always wins
 
+Before the first stylesheet link, all four layouts (`templates/admin/layout.php`, `templates/shop/layout.php`, `templates/pos/layout.php`, and `templates/superadmin/layout.php`) preload the four above-the-fold latin WOFF2 files (`inter-regular.woff2`, `inter-semibold.woff2`, `source-serif-4-semibold.woff2`, and `source-serif-4-bold.woff2`) with `<link rel="preload" as="font" type="font/woff2" crossorigin href="...">` built through each layout's `$assets->shared('fonts/...')` helper (`crossorigin` is required even for same-origin fonts so the browser reuses the preloaded file for `@font-face`). Whenever a new font file is added or another weight becomes above-the-fold, update the preload links across all four layouts together while keeping the total at most four files and never preloading `-ext` subsets or hard-coding `/assets/`.
+
 ## Shared palette and status tones (`public/assets/css/tokens.css`)
 
 ### GFH blue scale

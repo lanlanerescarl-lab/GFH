@@ -1,0 +1,373 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 3f78e1f..9ed3e90 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -46,6 +46,7 @@ GFH is one shared PHP + PostgreSQL codebase that serves several organizations. A
+   - **Batch PM.1 Provisioning module — register an organization (written, not run: owner check pending):** adds value-level audit masking in `SuperAdminAuditQueryService` (`postgres://`, `postgresql://`, `password=`, `token=`, and 32+ char token-like runs masked to `[hidden]` at any depth before truncation), grants `organizations:edit` (`[true, true, false]`) to `super_admin` in `Modules` (`group_viewer` stays view-only), adds `GRANT INSERT ON organizations, organization_features` and column-level `GRANT UPDATE (status, reader_connection_encrypted) ON organizations` to `gfh_core_app` in `database/roles/03_grant_core.sql` (owner must rerun on `gfh_core`, `gfh_core_test`, and production core DB), adds `new` to `OrganizationRegistry::RESERVED_SLUGS` and optional `$status = 'active'` on `OrganizationRegistry::register()` and `OrganizationRepository::create()`, adds `ConnectionTargetGuard` (port 5432 always; production DNS check requiring public IPs only), and adds `SuperAdminProvisioningService` (`Services::superAdminProvisioning()`, service-level `organizations:edit`, validation including `extensions/*/extension.json` feature discovery and `BrandingCss::validated()` contrast pair-drop notices, read-only connection checks using only `SELECT current_user`, `to_regclass`, and `SELECT` on `org_contract.contract_info` with 2 s connect / 5 s statement timeouts, single core transaction storing status `suspended`, encrypted app + reader URLs, `template_version = null`, and core audit event `organization.registered` with `app_label` and `reader_label`). Adds routes `GET /superadmin/organizations/new`, `POST /superadmin/organizations` (CSRF), and `GET /superadmin/organizations/{slug}/setup` before `/organizations/{slug}`, fills the Organizations header `New organization` button for `super_admin` only, adds `templates/superadmin/organization-new.php` and `organization-setup.php`, updates token-only `templates/superadmin/assets/css/app.css` (owner runs `php bin/publish-assets.php`), and updates `superadmin/README.md`, `database/roles/README.md`, and `docs/testing.md`. Tests written (not run — no PHP available): `tests/Unit/SuperAdminBatchPm1UnitTest.php`, `tests/Database/SuperAdminBatchPm1Test.php`, plus updated `SuperAdminFoundationTest`, `SuperAdminBatch1aTest`, `SuperAdminBatch1bTest`, `SuperAdminBatch1bUnitTest`, `SuperAdminBatch3a1Test`, `PermissionTest`, and `OrganizationRegistryTest`.
+   - **Batch PM.2 Provisioning module — activate an organization (written, not run: owner check pending):** adds `SuperAdminOrganizationQueryService::presentSetupBadge()` so `suspended` organizations display `Setup pending` (when the existing reader health state is not `ok` / not contract v1) or `Ready to activate` (when contract v1 is `ok`) on `/superadmin/organizations` and `/superadmin/organizations/{slug}` with zero extra organization queries, leaving `active` and `archived` organizations unchanged and showing a one-line hint that a suspended organization may also have been suspended on purpose. Adds `OrganizationRepository::activateIfSuspended()` (`UPDATE organizations SET status = 'active' WHERE id = :id AND status = 'suspended'`, touching only `status` under the existing PM.1 column-level grant), `SuperAdminProvisioningService::activate()` (service-level `organizations:edit`, verifies `suspended` + stored reader contract v1 read-only, updates status and writes one `organization.activated` core audit event with actor, slug, and previous status in one core transaction; refuses already active, archived, not connected, unreachable, contract mismatch, and migrations pending with HTTP 422 and zero changes), `OrganizationsController::activate()`, and CSRF-protected `POST /superadmin/organizations/{slug}/activate`. Shows `Activate organization` on `/superadmin/organizations/{slug}/setup` and `/superadmin/organizations/{slug}` only for actors with `organizations:edit` and only when ready; post-activation setup page explains what happened and links to the detail page, and a second submit on a stale form returns 422 cleanly. Updated token-only `templates/superadmin/assets/css/app.css` (owner runs `php bin/publish-assets.php`), `superadmin/README.md`, and `docs/testing.md`. Tests written (not run — no PHP available): `tests/Unit/SuperAdminBatchPm2UnitTest.php`, `tests/Database/SuperAdminBatchPm2Test.php`, plus updated `tests/Unit/SuperAdminFoundationTest.php`.
+   - **Batch SA.3a-2 Organization health on Organizations pages (written, not run: owner check pending):** wired `OrganizationContractReader` into `SuperAdminOrganizationQueryService` via `Services::superAdminOrganizationQueries()` (optional test-only `$orgReaderConnector` passed through `Services::organizationReaderFactory()`, zero changes to the reader service, routes, migrations, or grants). `/superadmin/organizations` now populates the `Data freshness` column with the `as_of` time in `Asia/Manila` or a status badge (`Not connected`, `Unreachable or paused`, `Contract mismatch`) via one memoized `contractInfo()` call per organization. `/superadmin/organizations/{slug}` shows one top notice while keeping registry facts when the state is not `ok`, and when `ok` adds five read-only sections: Contract health (`contract_version`, `org_migration_version`, refreshed time), KPIs (`kpis`), Order progress (`order_stage_counts` with each organization's own stage label next to the mapped group badge), Extension measures (`measures`), and Active alerts (`alerts`, grouped by severity), each with its own empty state (`No active alerts`, `No order-stage rows yet`, `No extension measures`). Updated token-only `templates/superadmin/assets/css/app.css` (owner runs `php bin/publish-assets.php`; no new JS). Tests written (not run — no PHP available): `tests/Unit/SuperAdminBatch3a2UnitTest.php`, `tests/Database/SuperAdminBatch3a2Test.php`. Browser hand-check added to `docs/testing.md`.
++  - **Batch FONT-1 Font preload across all four layouts (written, not run: owner check pending):** adds `<link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/...')) ?>">` before the first stylesheet link in `templates/admin/layout.php`, `templates/shop/layout.php`, `templates/pos/layout.php`, and `templates/superadmin/layout.php` for the four above-the-fold latin WOFF2 files (`inter-regular.woff2`, `inter-semibold.woff2`, `source-serif-4-semibold.woff2`, `source-serif-4-bold.woff2`) so headings and UI copy do not shift sideways when swapping from Georgia/system-ui. No changes to `fonts.css`, `public/assets/`, or the POS service worker (`PosServiceWorker` already precaches every font in `fonts.css` and `service-worker.js` serves `/assets/` cache-first). Documented preload rule in `docs/design-tokens.md` and browser hand-check in `docs/testing.md`. Tests written (not run — no PHP available): `tests/Unit/FontPreloadTest.php`.
+ - Complete one stage (or one named batch), then stop and wait for the owner. Never start the next one on your own.
+ - The OLAP module is built separately. Do not build it here.
+ 
+diff --git a/docs/design-tokens.md b/docs/design-tokens.md
+index df6e517..2719659 100644
+--- a/docs/design-tokens.md
++++ b/docs/design-tokens.md
+@@ -16,6 +16,8 @@ Each app layout (`templates/{admin,shop,pos}/layout.php`) loads stylesheets in t
+ 5. `/assets/{app}/css/app.css` — app shell and component styles
+ 6. `/{org}/branding.css` — organization overrides (`BrandingCss::build()`), loaded last so valid branding always wins
+ 
++Before the first stylesheet link, all four layouts (`templates/admin/layout.php`, `templates/shop/layout.php`, `templates/pos/layout.php`, and `templates/superadmin/layout.php`) preload the four above-the-fold latin WOFF2 files (`inter-regular.woff2`, `inter-semibold.woff2`, `source-serif-4-semibold.woff2`, and `source-serif-4-bold.woff2`) with `<link rel="preload" as="font" type="font/woff2" crossorigin href="...">` built through each layout's `$assets->shared('fonts/...')` helper (`crossorigin` is required even for same-origin fonts so the browser reuses the preloaded file for `@font-face`). Whenever a new font file is added or another weight becomes above-the-fold, update the preload links across all four layouts together while keeping the total at most four files and never preloading `-ext` subsets or hard-coding `/assets/`.
++
+ ## Shared palette and status tones (`public/assets/css/tokens.css`)
+ 
+ ### GFH blue scale
+diff --git a/docs/testing.md b/docs/testing.md
+index 554a861..2d1418e 100644
+--- a/docs/testing.md
++++ b/docs/testing.md
+@@ -935,3 +935,21 @@ First run `php bin/publish-assets.php`, start the server (`php -S localhost:8000
+ 4. **Activate and verify stale-form refusal:** Open `/superadmin/organizations/demo-pm2/setup` in two tabs. Click **Activate organization** in tab 1: confirm you land back on `/superadmin/organizations/demo-pm2/setup` with the green `Organization activated.` banner, `Active` status badge, the **Organization activated** card with **Open organization detail** linking to `/superadmin/organizations/demo-pm2`, and no Activate button. Switch to tab 2 and click the stale **Activate organization** button: confirm a clean error banner (`This organization is already active.`) renders with no 500 error.
+ 5. **Detail page & audit log check:** Follow **Open organization detail** to `/superadmin/organizations/demo-pm2` and confirm status is `Active`, neither `Setup pending` nor `Ready to activate` appears, and health panels load normally. Open `/superadmin/audit` and inspect `organization.activated`: confirm actor, `slug`, `previous_status` = `suspended`, `status` = `active`, and zero secrets.
+ 6. **Group Viewer & phone width (`320 px`):** Sign in as `group_viewer` while another suspended organization is `Ready to activate`; confirm the badge and hint show on `/superadmin/organizations` and `/superadmin/organizations/{slug}`, no **Activate organization** button appears, and a crafted POST to `/superadmin/organizations/{slug}/activate` returns 403. Check `/superadmin/organizations`, `/superadmin/organizations/{slug}`, and `/superadmin/organizations/{slug}/setup` at `320 px` wide for clean badge wrapping and zero horizontal page overflow.
++
++## Batch FONT-1 Font preload across all four layouts: the tests that check it
++
++Status: written, not run: owner check pending (no PHP or PHPUnit available in the builder environment). No migration, no grant edit, no route change, no change to `public/assets/css/fonts.css` or `public/assets/`, and no change to the POS service worker.
++
++- `tests/Unit/FontPreloadTest.php` (not run — no PHP available):
++  - Renders all four layouts (`templates/admin/layout.php`, `templates/shop/layout.php`, `templates/pos/layout.php`, and `templates/superadmin/layout.php` in both full and bare sign-in modes) at root (`""`) and under a base path (`"/gfh"`) through `AppView` and `SuperAdminView`.
++  - Verifies each layout contains exactly the four chosen latin WOFF2 preload links (`inter-regular.woff2`, `inter-semibold.woff2`, `source-serif-4-semibold.woff2`, `source-serif-4-bold.woff2`), never more than four, each with `as="font"`, `type="font/woff2"`, and `crossorigin`, placed strictly before the first `<link rel="stylesheet">`.
++  - Verifies every preload `href` is root-relative with no external host, resolves to an existing valid WOFF2 binary under `public/assets/fonts/` (including under a base path), is not a `-ext-` subset, and is declared in `public/assets/css/fonts.css`.
++  - Verifies `PosServiceWorker::precacheUrls()` includes every preloaded POS font URL at both root and base-path installs so offline shell caching stays aligned.
++
++## Browser hand-check, Batch FONT-1 Font preload
++
++Start the local server (`php -S localhost:8000 -t public`) and open any page in Admin, Shop, POS, or Super Admin (for example `/superadmin`, `/demo/admin`, `/demo/shop`, or `/demo/pos`):
++
++1. Open the browser DevTools **Network** tab with **Disable cache** unticked and reload the page.
++2. Confirm the four preloaded WOFF2 files (`inter-regular.woff2`, `inter-semibold.woff2`, `source-serif-4-semibold.woff2`, `source-serif-4-bold.woff2`) show **Initiator: preload** (or equivalent preload initiator) and start downloading at the same time as the stylesheets.
++3. Watch the page title and headings during first paint and reload: confirm the title no longer changes size or shifts sideways after the first paint.
+diff --git a/superadmin/README.md b/superadmin/README.md
+index e5e5c9a..d75fb16 100644
+--- a/superadmin/README.md
++++ b/superadmin/README.md
+@@ -45,6 +45,8 @@ Group-level oversight console for GFH. The Super Admin reads only from the core
+   - **Setup labels (`SuperAdminOrganizationQueryService::presentSetupBadge()`):** on `/superadmin/organizations` and `/superadmin/organizations/{slug}`, a `suspended` organization displays `Setup pending` when its already-fetched reader state is not `ok` (or not contract version 1) and `Ready to activate` when the reader reports `ok` with contract version 1 (no extra organization queries). `active` and `archived` organizations are unchanged. Adds a one-line hint that a suspended organization may still be awaiting setup or may have been suspended on purpose.
+   - **Activation (`SuperAdminProvisioningService::activate()`, `OrganizationRepository::activateIfSuspended()`, `POST /superadmin/organizations/{slug}/activate`):** CSRF-protected and gated by `organizations:edit` in both controller and service. Allowed only when `status = 'suspended'` and the stored reader reports `ok` with `contract_version = 1`; atomically updates only `organizations.status` (`UPDATE organizations SET status = 'active' WHERE id = :id AND status = 'suspended'`, using the PM.1 column-level grant without widening it) and writes one core audit event `organization.activated` (`actor`, `slug`, `previous_status`, `status`; no secrets) in one core transaction. Refuses `active`, `archived`, `not_connected`, `unreachable`, `contract_mismatch`, and `migrations_pending` with HTTP 422 and a clear message while changing nothing.
+   - **UI & stale-form safety:** renders `Activate organization` on `/superadmin/organizations/{slug}/setup` and `/superadmin/organizations/{slug}` only for actors with `organizations:edit` and only when the organization is `suspended` and ready. After activation, the setup page shows what happened and links to `/superadmin/organizations/{slug}`; a second submit from a stale form returns 422 cleanly (never 500). Updated token-only `templates/superadmin/assets/css/app.css` (owner runs `php bin/publish-assets.php`).
++- **Batch FONT-1 (font preloading across all four layouts — written, not run: owner check pending):**
++  - Preloads the four above-the-fold latin WOFF2 files (`inter-regular.woff2`, `inter-semibold.woff2`, `source-serif-4-semibold.woff2`, `source-serif-4-bold.woff2`) before the first stylesheet link in `templates/admin/layout.php`, `templates/shop/layout.php`, `templates/pos/layout.php`, and `templates/superadmin/layout.php` using `$assets->shared('fonts/...')` with `as="font" type="font/woff2" crossorigin`. No changes to `public/assets/`, `fonts.css`, or the POS service worker. Tested by `tests/Unit/FontPreloadTest.php` (not run — no PHP available).
+ 
+ ## Routes
+ 
+diff --git a/templates/admin/layout.php b/templates/admin/layout.php
+index d96deef..45fc5e9 100644
+--- a/templates/admin/layout.php
++++ b/templates/admin/layout.php
+@@ -34,6 +34,10 @@ $navigationHtml = trim($this->partial('partials/nav', ['navigation' => $navigati
+     <meta name="viewport" content="width=device-width, initial-scale=1">
+     <meta name="robots" content="noindex">
+     <title><?= $this->section('title', 'Staff') ?> · <?= $this->e($organizationName) ?></title>
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/inter-regular.woff2')) ?>">
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/inter-semibold.woff2')) ?>">
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/source-serif-4-semibold.woff2')) ?>">
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/source-serif-4-bold.woff2')) ?>">
+     <link rel="stylesheet" href="<?= $this->e($assets->shared('css/tokens.css')) ?>">
+     <link rel="stylesheet" href="<?= $this->e($assets->url('css/tokens.css')) ?>">
+     <link rel="stylesheet" href="<?= $this->e($assets->shared('css/fonts.css')) ?>">
+diff --git a/templates/pos/layout.php b/templates/pos/layout.php
+index 54504a9..a3fa6e0 100644
+--- a/templates/pos/layout.php
++++ b/templates/pos/layout.php
+@@ -23,6 +23,10 @@ $navigationHtml = $bare ? '' : trim($this->partial('partials/nav', ['navigation'
+     <meta name="viewport" content="width=device-width, initial-scale=1">
+     <meta name="robots" content="noindex">
+     <title><?= $this->section('title', 'Point of sale') ?> · <?= $this->e($organizationName) ?></title>
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/inter-regular.woff2')) ?>">
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/inter-semibold.woff2')) ?>">
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/source-serif-4-semibold.woff2')) ?>">
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/source-serif-4-bold.woff2')) ?>">
+     <link rel="stylesheet" href="<?= $this->e($assets->shared('css/tokens.css')) ?>">
+     <link rel="stylesheet" href="<?= $this->e($assets->url('css/tokens.css')) ?>">
+     <link rel="stylesheet" href="<?= $this->e($assets->shared('css/fonts.css')) ?>">
+diff --git a/templates/shop/layout.php b/templates/shop/layout.php
+index da50508..0cb01c6 100644
+--- a/templates/shop/layout.php
++++ b/templates/shop/layout.php
+@@ -28,6 +28,10 @@ $navigationHtml = trim($this->partial('partials/nav', ['navigation' => $navigati
+     <meta charset="utf-8">
+     <meta name="viewport" content="width=device-width, initial-scale=1">
+     <title><?= $this->section('title', 'Shop') ?> · <?= $this->e($organizationName) ?></title>
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/inter-regular.woff2')) ?>">
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/inter-semibold.woff2')) ?>">
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/source-serif-4-semibold.woff2')) ?>">
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/source-serif-4-bold.woff2')) ?>">
+     <link rel="stylesheet" href="<?= $this->e($assets->shared('css/tokens.css')) ?>">
+     <link rel="stylesheet" href="<?= $this->e($assets->url('css/tokens.css')) ?>">
+     <link rel="stylesheet" href="<?= $this->e($assets->shared('css/fonts.css')) ?>">
+diff --git a/templates/superadmin/layout.php b/templates/superadmin/layout.php
+index 1a0e365..6f575de 100644
+--- a/templates/superadmin/layout.php
++++ b/templates/superadmin/layout.php
+@@ -33,6 +33,10 @@ $navigationHtml = $bare ? '' : trim($this->partial('partials/nav', ['navigation'
+     <meta name="viewport" content="width=device-width, initial-scale=1">
+     <meta name="robots" content="noindex">
+     <title><?= $this->section('title', 'Super Admin') ?> · GFH Super Admin</title>
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/inter-regular.woff2')) ?>">
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/inter-semibold.woff2')) ?>">
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/source-serif-4-semibold.woff2')) ?>">
++    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/source-serif-4-bold.woff2')) ?>">
+     <link rel="stylesheet" href="<?= $this->e($assets->shared('css/tokens.css')) ?>">
+     <link rel="stylesheet" href="<?= $this->e($assets->admin('css/tokens.css')) ?>">
+     <link rel="stylesheet" href="<?= $this->e($assets->shared('css/fonts.css')) ?>">
+diff --git a/tests/Unit/FontPreloadTest.php b/tests/Unit/FontPreloadTest.php
+new file mode 100644
+index 0000000..d13767b
+--- /dev/null
++++ b/tests/Unit/FontPreloadTest.php
+@@ -0,0 +1,243 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Gfh\Tests\Unit;
++
++use Gfh\Core\View\AppView;
++use Gfh\Core\View\AssetUrls;
++use Gfh\Core\View\PosServiceWorker;
++use Gfh\Core\View\SuperAdminAssetUrls;
++use Gfh\Core\View\SuperAdminView;
++use Gfh\Core\View\TemplateLocator;
++use Gfh\Tests\Support\TemplateTree;
++use PHPUnit\Framework\Attributes\DataProvider;
++use PHPUnit\Framework\TestCase;
++
++/**
++ * Batch FONT-1: verifies that all four page layouts preload the above-the-fold latin WOFF2 fonts
++ * before the first stylesheet link, with valid attributes, base-path support, no external hosts,
++ * existing font binaries under public/assets/fonts/, and full POS service-worker precache alignment.
++ */
++final class FontPreloadTest extends TestCase
++{
++    /** @var list<string> */
++    private const PRELOADED_FONTS = [
++        'inter-regular.woff2',
++        'inter-semibold.woff2',
++        'source-serif-4-semibold.woff2',
++        'source-serif-4-bold.woff2',
++    ];
++
++    private TemplateTree $tree;
++    private string $project;
++
++    protected function setUp(): void
++    {
++        $this->project = dirname(__DIR__, 2);
++        $this->tree = new TemplateTree();
++
++        foreach (TemplateLocator::APPS as $app) {
++            foreach (['layout', 'partials/nav'] as $file) {
++                $this->tree->put(
++                    'templates/' . $app . '/' . $file . '.php',
++                    (string) file_get_contents($this->project . '/templates/' . $app . '/' . $file . '.php'),
++                );
++            }
++            if ($app === 'shop') {
++                foreach (glob($this->project . '/templates/shop/partials/*.php') ?: [] as $partial) {
++                    $this->tree->put(
++                        'templates/shop/partials/' . basename($partial),
++                        (string) file_get_contents($partial),
++                    );
++                }
++            }
++            $this->tree->put(
++                'templates/' . $app . '/home.php',
++                '<?php $this->layout("layout"); $this->start("title"); echo $this->e("Home"); $this->end(); ?><h1>Welcome</h1>',
++            );
++        }
++
++        foreach (['layout', 'partials/nav'] as $file) {
++            $this->tree->put(
++                'templates/superadmin/' . $file . '.php',
++                (string) file_get_contents($this->project . '/templates/superadmin/' . $file . '.php'),
++            );
++        }
++        $this->tree->put(
++            'templates/superadmin/page.php',
++            '<?php $this->layout("layout", ["bare" => $bare ?? false]); $this->start("title"); echo $this->e("Overview"); $this->end(); ?><h1>Overview</h1>',
++        );
++    }
++
++    protected function tearDown(): void
++    {
++        $this->tree->remove();
++    }
++
++    private function renderLayout(string $layout, string $basePath): string
++    {
++        if ($layout === 'superadmin' || $layout === 'superadmin-bare') {
++            $view = new SuperAdminView($this->tree->root . '/templates/superadmin', [
++                'homeUrl' => $basePath . '/superadmin',
++                'assets' => new SuperAdminAssetUrls($basePath),
++            ]);
++
++            return $view->render('page', ['bare' => $layout === 'superadmin-bare']);
++        }
++
++        $view = new AppView(new TemplateLocator($this->tree->root), 'demo', $layout, [
++            'organizationName' => 'Demo Store',
++            'homeUrl' => $basePath . '/demo/' . $layout,
++            'assets' => new AssetUrls($this->tree->root . '/public', $basePath, 'demo', $layout),
++        ]);
++
++        return $view->render('home');
++    }
++
++    /**
++     * Extracts <head> and all <link ...> tags inside it with their byte offsets.
++     *
++     * @return array{head: string, links: list<array{tag: string, offset: int}>}
++     */
++    private function extractHeadLinks(string $html, string $context): array
++    {
++        $this->assertSame(1, preg_match('#<head\b[^>]*>(.*?)</head>#is', $html, $headMatch), $context . ': <head> must exist');
++        $head = $headMatch[1];
++
++        preg_match_all('#<link\b[^>]*>#i', $head, $linkMatches, PREG_OFFSET_CAPTURE);
++        $links = [];
++        foreach ($linkMatches[0] as [$tag, $offset]) {
++            $links[] = ['tag' => $tag, 'offset' => $offset];
++        }
++
++        return ['head' => $head, 'links' => $links];
++    }
++
++    /** @return array<string, array{string, string}> */
++    public static function layoutCases(): array
++    {
++        return [
++            'admin (root)' => ['admin', ''],
++            'admin (base path)' => ['admin', '/gfh'],
++            'shop (root)' => ['shop', ''],
++            'shop (base path)' => ['shop', '/gfh'],
++            'pos (root)' => ['pos', ''],
++            'pos (base path)' => ['pos', '/gfh'],
++            'superadmin (root)' => ['superadmin', ''],
++            'superadmin (base path)' => ['superadmin', '/gfh'],
++            'superadmin bare (root)' => ['superadmin-bare', ''],
++            'superadmin bare (base path)' => ['superadmin-bare', '/gfh'],
++        ];
++    }
++
++    #[DataProvider('layoutCases')]
++    public function testEveryLayoutPreloadsExactlyTheChosenFontsBeforeTheFirstStylesheet(string $layout, string $basePath): void
++    {
++        $context = $layout . ' [' . ($basePath === '' ? 'root' : $basePath) . ']';
++        $html = $this->renderLayout($layout, $basePath);
++        ['links' => $links] = $this->extractHeadLinks($html, $context);
++
++        $firstStylesheetOffset = null;
++        $preloads = [];
++        foreach ($links as $entry) {
++            $tag = $entry['tag'];
++            if (preg_match('/\brel="stylesheet"/i', $tag) === 1 && $firstStylesheetOffset === null) {
++                $firstStylesheetOffset = $entry['offset'];
++            }
++            if (preg_match('/\brel="preload"/i', $tag) === 1) {
++                $preloads[] = $entry;
++            }
++        }
++
++        $this->assertNotNull($firstStylesheetOffset, $context . ': layout must load stylesheets');
++        $this->assertLessThanOrEqual(4, count($preloads), $context . ': no layout may preload more than four fonts');
++        $this->assertCount(count(self::PRELOADED_FONTS), $preloads, $context . ': expected exact count of font preloads');
++
++        $expectedPrefix = $basePath . '/assets/fonts/';
++        $expectedHrefs = array_map(
++            static fn (string $file): string => $expectedPrefix . $file,
++            self::PRELOADED_FONTS,
++        );
++
++        $actualHrefs = [];
++        foreach ($preloads as $entry) {
++            $tag = $entry['tag'];
++            $this->assertLessThan(
++                $firstStylesheetOffset,
++                $entry['offset'],
++                $context . ': preload must appear before the first stylesheet link: ' . $tag,
++            );
++            $this->assertMatchesRegularExpression('/\bas="font"/i', $tag, $context . ': preload must set as="font": ' . $tag);
++            $this->assertMatchesRegularExpression('/\btype="font\/woff2"/i', $tag, $context . ': preload must set type="font/woff2": ' . $tag);
++            $this->assertMatchesRegularExpression('/\bcrossorigin(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+))?(?=[\s>])/i', $tag, $context . ': preload must include crossorigin: ' . $tag);
++
++            $this->assertSame(1, preg_match('/\bhref="([^"]+)"/i', $tag, $hrefMatch), $context . ': preload must have an href: ' . $tag);
++            $href = $hrefMatch[1];
++            $actualHrefs[] = $href;
++
++            // Same-origin relative path only: never an external host or protocol-relative URL.
++            $this->assertStringStartsWith('/', $href, $context . ': href must be a root-relative path: ' . $href);
++            $this->assertStringStartsNotWith('//', $href, $context . ': href must not be protocol-relative: ' . $href);
++            $this->assertStringNotContainsString('://', $href, $context . ': href must not name a scheme or host: ' . $href);
++            $parts = parse_url($href);
++            $this->assertIsArray($parts, $context . ': href must parse as a URL: ' . $href);
++            $this->assertArrayNotHasKey('scheme', $parts, $context . ': href must have no scheme: ' . $href);
++            $this->assertArrayNotHasKey('host', $parts, $context . ': href must have no host: ' . $href);
++
++            // Resolve back to public/assets/fonts/ even when served under a base path.
++            $this->assertStringStartsWith($expectedPrefix, $href, $context . ': href must resolve under ' . $expectedPrefix);
++            $filename = substr($href, strlen($expectedPrefix));
++            $diskPath = $this->project . '/public/assets/fonts/' . $filename;
++            $this->assertFileExists($diskPath, $context . ': preloaded font file must exist at ' . $diskPath);
++            $this->assertStringStartsWith('wOF2', (string) file_get_contents($diskPath), $context . ': preloaded font must be a valid WOFF2 file: ' . $filename);
++        }
++
++        $this->assertSame($expectedHrefs, $actualHrefs, $context . ': preloaded font list must match the chosen above-the-fold fonts');
++    }
++
++    /** @return array<string, array{string}> */
++    public static function basePaths(): array
++    {
++        return [
++            'root' => [''],
++            'install base path' => ['/gfh'],
++        ];
++    }
++
++    #[DataProvider('basePaths')]
++    public function testPosPreloadedFontsArePrecachedByPosServiceWorker(string $basePath): void
++    {
++        $html = $this->renderLayout('pos', $basePath);
++        ['links' => $links] = $this->extractHeadLinks($html, 'pos');
++
++        $precache = (new PosServiceWorker($this->project, $basePath, 'demo'))->precacheUrls();
++        $found = 0;
++
++        foreach ($links as $entry) {
++            if (preg_match('/\brel="preload"/i', $entry['tag']) !== 1) {
++                continue;
++            }
++            $this->assertSame(1, preg_match('/\bhref="([^"]+)"/i', $entry['tag'], $hrefMatch));
++            $this->assertContains(
++                $hrefMatch[1],
++                $precache,
++                'POS service worker must precache every preloaded font: ' . $hrefMatch[1],
++            );
++            $found++;
++        }
++
++        $this->assertSame(count(self::PRELOADED_FONTS), $found);
++    }
++
++    public function testChosenPreloadsAreLatinSubsetAndDeclaredInFontsCss(): void
++    {
++        $fontsCss = (string) file_get_contents($this->project . '/public/assets/css/fonts.css');
++        $this->assertNotSame('', $fontsCss);
++
++        foreach (self::PRELOADED_FONTS as $file) {
++            $this->assertStringNotContainsString('-ext-', $file, 'Only latin subset files should be preloaded: ' . $file);
++            $this->assertStringContainsString('url("../fonts/' . $file . '")', $fontsCss, 'Preloaded font must be declared in fonts.css: ' . $file);
++        }
++    }
++}

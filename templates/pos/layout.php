@@ -23,6 +23,10 @@ $navigationHtml = $bare ? '' : trim($this->partial('partials/nav', ['navigation'
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title><?= $this->section('title', 'Point of sale') ?> · <?= $this->e($organizationName) ?></title>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/inter-regular.woff2')) ?>">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/inter-semibold.woff2')) ?>">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/source-serif-4-semibold.woff2')) ?>">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $this->e($assets->shared('fonts/source-serif-4-bold.woff2')) ?>">
     <link rel="stylesheet" href="<?= $this->e($assets->shared('css/tokens.css')) ?>">
     <link rel="stylesheet" href="<?= $this->e($assets->url('css/tokens.css')) ?>">
     <link rel="stylesheet" href="<?= $this->e($assets->shared('css/fonts.css')) ?>">
