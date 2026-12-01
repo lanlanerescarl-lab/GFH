@@ -935,3 +935,21 @@ First run `php bin/publish-assets.php`, start the server (`php -S localhost:8000
 4. **Activate and verify stale-form refusal:** Open `/superadmin/organizations/demo-pm2/setup` in two tabs. Click **Activate organization** in tab 1: confirm you land back on `/superadmin/organizations/demo-pm2/setup` with the green `Organization activated.` banner, `Active` status badge, the **Organization activated** card with **Open organization detail** linking to `/superadmin/organizations/demo-pm2`, and no Activate button. Switch to tab 2 and click the stale **Activate organization** button: confirm a clean error banner (`This organization is already active.`) renders with no 500 error.
 5. **Detail page & audit log check:** Follow **Open organization detail** to `/superadmin/organizations/demo-pm2` and confirm status is `Active`, neither `Setup pending` nor `Ready to activate` appears, and health panels load normally. Open `/superadmin/audit` and inspect `organization.activated`: confirm actor, `slug`, `previous_status` = `suspended`, `status` = `active`, and zero secrets.
 6. **Group Viewer & phone width (`320 px`):** Sign in as `group_viewer` while another suspended organization is `Ready to activate`; confirm the badge and hint show on `/superadmin/organizations` and `/superadmin/organizations/{slug}`, no **Activate organization** button appears, and a crafted POST to `/superadmin/organizations/{slug}/activate` returns 403. Check `/superadmin/organizations`, `/superadmin/organizations/{slug}`, and `/superadmin/organizations/{slug}/setup` at `320 px` wide for clean badge wrapping and zero horizontal page overflow.
+
+## Batch FONT-1 Font preload across all four layouts: the tests that check it
+
+Status: written, not run: owner check pending (no PHP or PHPUnit available in the builder environment). No migration, no grant edit, no route change, no change to `public/assets/css/fonts.css` or `public/assets/`, and no change to the POS service worker.
+
+- `tests/Unit/FontPreloadTest.php` (not run — no PHP available):
+  - Renders all four layouts (`templates/admin/layout.php`, `templates/shop/layout.php`, `templates/pos/layout.php`, and `templates/superadmin/layout.php` in both full and bare sign-in modes) at root (`""`) and under a base path (`"/gfh"`) through `AppView` and `SuperAdminView`.
+  - Verifies each layout contains exactly the four chosen latin WOFF2 preload links (`inter-regular.woff2`, `inter-semibold.woff2`, `source-serif-4-semibold.woff2`, `source-serif-4-bold.woff2`), never more than four, each with `as="font"`, `type="font/woff2"`, and `crossorigin`, placed strictly before the first `<link rel="stylesheet">`.
+  - Verifies every preload `href` is root-relative with no external host, resolves to an existing valid WOFF2 binary under `public/assets/fonts/` (including under a base path), is not a `-ext-` subset, and is declared in `public/assets/css/fonts.css`.
+  - Verifies `PosServiceWorker::precacheUrls()` includes every preloaded POS font URL at both root and base-path installs so offline shell caching stays aligned.
+
+## Browser hand-check, Batch FONT-1 Font preload
+
+Start the local server (`php -S localhost:8000 -t public`) and open any page in Admin, Shop, POS, or Super Admin (for example `/superadmin`, `/demo/admin`, `/demo/shop`, or `/demo/pos`):
+
+1. Open the browser DevTools **Network** tab with **Disable cache** unticked and reload the page.
+2. Confirm the four preloaded WOFF2 files (`inter-regular.woff2`, `inter-semibold.woff2`, `source-serif-4-semibold.woff2`, `source-serif-4-bold.woff2`) show **Initiator: preload** (or equivalent preload initiator) and start downloading at the same time as the stylesheets.
+3. Watch the page title and headings during first paint and reload: confirm the title no longer changes size or shifts sideways after the first paint.
