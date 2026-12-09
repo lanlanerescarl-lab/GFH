@@ -1,0 +1,4 @@
+# Keep LF line endings on Windows so scripts and configs work inside the Linux container.
+*.sh text eol=lf
+Dockerfile text eol=lf
+docker/* text eol=lf
