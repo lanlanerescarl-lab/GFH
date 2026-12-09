@@ -1,0 +1,32 @@
+# Replace 'gfh-changeme' with your own unique Fly app name before the first deploy.
+app = 'gfh-changeme'
+
+# The region must be the one your Supabase projects are in, so the database is close to the app:
+# 'sin' for Singapore (ap-southeast-1), 'nrt' for Tokyo (ap-northeast-1).
+primary_region = 'sin'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[mounts]
+  source = 'gfh_storage'
+  destination = '/var/www/html/storage'
+
+[http_service]
+  internal_port = 80
+  force_https = true
+  auto_stop_machines = 'off'
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = '10s'
+    interval = '30s'
+    method = 'GET'
+    timeout = '5s'
+    path = '/health'
+
+[[vm]]
+  memory = '512mb'
+  cpu_kind = 'shared'
+  cpus = 1

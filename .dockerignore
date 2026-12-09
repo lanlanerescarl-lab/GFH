@@ -1,0 +1,40 @@
+# Version control
+.git
+.gitignore
+
+# Secrets and local environment files (.env.example stays as a reference)
+.env
+.env.*
+!.env.example
+
+# Tests and development tooling
+tests
+phpunit.xml.dist
+phpunit.phar
+.phpunit.cache
+.phpunit.result.cache
+node_modules
+vendor
+
+# Runtime files: Fly mounts a volume at /var/www/html/storage, so nothing in there belongs in the image
+storage/*
+!storage/logs
+!storage/sessions
+!storage/uploads
+storage/logs/*
+!storage/logs/.gitkeep
+storage/sessions/*
+!storage/sessions/.gitkeep
+storage/uploads/*
+!storage/uploads/.gitkeep
+
+# Local archives, patches and operating system files
+*.zip
+*.patch
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+.DS_Store
+Thumbs.db
