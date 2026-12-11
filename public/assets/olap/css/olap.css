@@ -41,13 +41,14 @@
 .olap-org-stale { background: var(--olap-amber-bg); border: 2px solid var(--olap-amber); }
 .olap-org-unavailable { background: var(--olap-red-bg); border: 2px dashed var(--olap-red); }
 
-.olap-layout { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.olap-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .olap-layout { grid-template-columns: minmax(0, 1fr); } }
 .olap-controls { display: grid; gap: 12px; }
 .olap-card { background: var(--olap-white); border: 1px solid var(--olap-c100); border-radius: var(--olap-radius-card); box-shadow: var(--olap-shadow); padding: 12px 16px; }
 .olap-card-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
 .olap-subtitle { font: 600 13px var(--olap-font); color: var(--olap-ink); margin: 8px 0 4px; }
 .olap-results { background: var(--olap-white); border: 1px solid var(--olap-c100); border-radius: var(--olap-radius-card); box-shadow: var(--olap-shadow); padding: 12px 16px; min-width: 0; }
+.olap-content[aria-busy="true"] { opacity: 0.6; transition: opacity 120ms; }
 
 .olap-field { display: grid; gap: 4px; margin-bottom: 8px; }
 .olap-field label, .olap-field legend { font-weight: 600; }
