@@ -24,6 +24,7 @@ final class SuperAdminNavigationService
         ['key' => 'overview', 'label' => 'Overview', 'path' => '', 'module' => 'overview'],
         ['key' => 'organizations', 'label' => 'Organizations', 'path' => '/organizations', 'module' => 'organizations'],
         ['key' => 'consolidated_reports', 'label' => 'Consolidated reports', 'path' => '/reports', 'module' => 'consolidated_reports'],
+        ['key' => 'analysis', 'label' => 'Analysis', 'path' => '/analysis', 'module' => 'consolidated_reports'],
         ['key' => 'users_access', 'label' => 'Users and access', 'path' => '/users', 'module' => 'users_access'],
         ['key' => 'audit_log', 'label' => 'Audit log', 'path' => '/audit', 'module' => 'audit_log'],
         ['key' => 'system_settings', 'label' => 'System settings', 'path' => '/settings', 'module' => 'system_settings'],

@@ -231,11 +231,12 @@ final class SuperAdminFoundationTest extends TestCase
     public function testSidebarListsAllSixPagesInOrderForGroupRolesAndMarksCurrentPage(): void
     {
         $nav = new SuperAdminNavigationService($this->permissionServiceWithoutDatabase());
-        $expectedLabels = ['Overview', 'Organizations', 'Consolidated reports', 'Users and access', 'Audit log', 'System settings'];
+        $expectedLabels = ['Overview', 'Organizations', 'Consolidated reports', 'Analysis', 'Users and access', 'Audit log', 'System settings'];
         $expectedUrls = [
             '/superadmin',
             '/superadmin/organizations',
             '/superadmin/reports',
+            '/superadmin/analysis',
             '/superadmin/users',
             '/superadmin/audit',
             '/superadmin/settings',
@@ -247,10 +248,10 @@ final class SuperAdminFoundationTest extends TestCase
 
             $this->assertSame($expectedLabels, array_column($items, 'label'), $role);
             $this->assertSame($expectedUrls, array_column($items, 'url'), $role);
-            $this->assertSame([false, true, false, false, false, false], array_column($items, 'current'), $role);
+            $this->assertSame([false, true, false, false, false, false, false], array_column($items, 'current'), $role);
 
             $overviewItems = $nav->items($user, '', '/superadmin');
-            $this->assertSame([true, false, false, false, false, false], array_column($overviewItems, 'current'), $role);
+            $this->assertSame([true, false, false, false, false, false, false], array_column($overviewItems, 'current'), $role);
         }
     }
 
