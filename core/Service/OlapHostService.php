@@ -32,7 +32,7 @@ final class OlapHostService
 
     public function catalog(): Catalog
     {
-        return CatalogLoader::load($this->catalogPath);
+        return (new CatalogLoader())->load($this->catalogPath);
     }
 
     public function groupApi(): OlapApi
