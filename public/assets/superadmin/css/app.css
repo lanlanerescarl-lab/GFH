@@ -4,6 +4,8 @@
  * Uses CSS variables only — never raw hex, rgb/rgba or hsl/hsla color values.
  */
 
+html { scrollbar-gutter: stable; }
+
 /* Sign-in layout */
 .app-superadmin--bare {
   background: var(--color-bg);
