@@ -38,6 +38,7 @@ use Gfh\Core\Service\ShopAccountMenuService;
 use Gfh\Core\Service\ShopNavigationService;
 use Gfh\Core\Service\SuperAdminAuditQueryService;
 use Gfh\Core\Service\SuperAdminAuthService;
+use Gfh\Core\Service\SuperAdminConsolidationService;
 use Gfh\Core\Service\SuperAdminNavigationService;
 use Gfh\Core\Service\SuperAdminOrganizationQueryService;
 use Gfh\Core\Service\SuperAdminOverviewService;
@@ -425,6 +426,16 @@ final class Services
         return $this->once('superadmin-contract-reader', fn (): OrganizationContractReader => new OrganizationContractReader(
             $this->organizationReaderFactory(),
             $this->app->logger(),
+        ));
+    }
+
+    /** Read-only Super Admin sales consolidation across ok organizations (SA.3b-1; gfh_reader only). */
+    public function superAdminConsolidation(): SuperAdminConsolidationService
+    {
+        return $this->once('superadmin-consolidation', fn (): SuperAdminConsolidationService => new SuperAdminConsolidationService(
+            new SuperAdminOrganizationRepository($this->core()),
+            $this->organizationContractReader(),
+            $this->permissions(),
         ));
     }
 
