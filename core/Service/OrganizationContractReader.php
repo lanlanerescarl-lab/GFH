@@ -17,6 +17,7 @@ use Gfh\Core\Support\Logger;
 final class OrganizationContractReader
 {
     public const SUPPORTED_CONTRACT_VERSION = 1;
+    private const CACHE_TTL_SECONDS = 60;
 
     /** @var array<string, OrganizationContractResult> */
     private array $results = [];
@@ -36,6 +37,10 @@ final class OrganizationContractReader
         $cacheKey = $slug . ':contract_info';
         if (isset($this->results[$cacheKey])) {
             return $this->results[$cacheKey];
+        }
+        $cached = self::readDiskCache($cacheKey);
+        if ($cached !== null) {
+            return $this->results[$cacheKey] = $cached;
         }
 
         $opened = $this->factory->open($slug);
@@ -69,11 +74,13 @@ final class OrganizationContractReader
             return $this->results[$cacheKey] = OrganizationContractResult::contractMismatch($asOf);
         }
 
-        return $this->results[$cacheKey] = OrganizationContractResult::ok([
+        $ok = OrganizationContractResult::ok([
             'contract_version' => $version,
             'as_of' => $asOf,
             'org_migration_version' => (int) ($row['org_migration_version'] ?? 0),
         ], $asOf);
+        self::writeDiskCache($cacheKey, $ok);
+        return $this->results[$cacheKey] = $ok;
     }
 
     /**
@@ -263,6 +270,10 @@ final class OrganizationContractReader
         if (isset($this->results[$cacheKey])) {
             return $this->results[$cacheKey];
         }
+        $cached = self::readDiskCache($cacheKey);
+        if ($cached !== null) {
+            return $this->results[$cacheKey] = $cached;
+        }
 
         // Verify contract_version === 1 once per organization per request before reading any other view.
         $contract = $this->contractInfo($slug);
@@ -276,7 +287,11 @@ final class OrganizationContractReader
         }
 
         try {
-            return $this->results[$cacheKey] = $reader($opened['pdo'], $contract);
+            $result = $reader($opened['pdo'], $contract);
+            if ($result->isOk()) {
+                self::writeDiskCache($cacheKey, $result);
+            }
+            return $this->results[$cacheKey] = $result;
         } catch (\Throwable $exception) {
             $this->logReadFailure($slug, $exception::class);
 
@@ -301,5 +316,45 @@ final class OrganizationContractReader
             'organization' => $slug,
             'exception' => $exceptionClass,
         ]);
+    }
+
+    public static function clearCache(): void
+    {
+        $dir = sys_get_temp_dir() . '/gfh-contract-cache';
+        if (!is_dir($dir)) {
+            return;
+        }
+        foreach (glob($dir . '/*.cache') ?: [] as $file) {
+            @unlink($file);
+        }
+    }
+
+    private static function readDiskCache(string $key): ?OrganizationContractResult
+    {
+        if (PHP_SAPI === 'cli') {
+            return null;
+        }
+        $file = sys_get_temp_dir() . '/gfh-contract-cache/' . md5($key) . '.cache';
+        if (!is_file($file) || (time() - (int) @filemtime($file)) >= self::CACHE_TTL_SECONDS) {
+            return null;
+        }
+        $raw = @file_get_contents($file);
+        if (!is_string($raw) || $raw === '') {
+            return null;
+        }
+        $val = @unserialize($raw, ['allowed_classes' => [OrganizationContractResult::class]]);
+        return $val instanceof OrganizationContractResult ? $val : null;
+    }
+
+    private static function writeDiskCache(string $key, OrganizationContractResult $result): void
+    {
+        if (PHP_SAPI === 'cli') {
+            return;
+        }
+        $dir = sys_get_temp_dir() . '/gfh-contract-cache';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        @file_put_contents($dir . '/' . md5($key) . '.cache', serialize($result), LOCK_EX);
     }
 }

@@ -152,6 +152,7 @@ final class MultiOrgService
      */
     public function status(array $slugs): array
     {
+        self::clearCache();
         $out = [];
         foreach ($this->resolveOrganizations($slugs) as $slug => $name) {
             try {
@@ -284,6 +285,14 @@ final class MultiOrgService
     {
         $started = hrtime(true);
         $base = ['org' => $slug, 'name' => $name, 'as_of' => null, 'elapsed_ms' => null, 'grid' => null, 'prev' => null];
+        $cacheKey = $slug . ':' . md5(json_encode($req) ?: '');
+        if (PHP_SAPI !== 'cli') {
+            $cached = self::readOrgCache($cacheKey);
+            if ($cached !== null) {
+                $cached['elapsed_ms'] = 1;
+                return $cached;
+            }
+        }
         try {
             $engine = $this->engineFor($slug);
             $orgReq = $this->translateFilters($req, $engine);
@@ -296,11 +305,15 @@ final class MultiOrgService
             }
             $elapsed = (int) round((hrtime(true) - $started) / 1e6);
             $status = $this->statusFor($grid->asOf);
-            return [
+            $result = [
                 'status' => $status, 'as_of' => $grid->asOf, 'elapsed_ms' => $elapsed,
                 'message' => $status === 'stale' && $grid->asOf === null ? 'The warehouse has not been refreshed yet.' : null,
                 'grid' => $grid, 'prev' => $prev,
             ] + $base;
+            if (PHP_SAPI !== 'cli') {
+                self::writeOrgCache($cacheKey, $result);
+            }
+            return $result;
         } catch (OlapException $e) {
             $message = $e->errorCode === 'timeout' ? 'The query took too long.' : 'The database could not be reached.';
         } catch (Throwable) {
@@ -416,5 +429,42 @@ final class MultiOrgService
             $map[$id] = $mid;
         }
         return $map;
+    }
+
+    public static function clearCache(): void
+    {
+        foreach ([sys_get_temp_dir() . '/gfh-olap-cache', sys_get_temp_dir() . '/gfh-contract-cache'] as $dir) {
+            if (!is_dir($dir)) {
+                continue;
+            }
+            foreach (glob($dir . '/*.cache') ?: [] as $file) {
+                @unlink($file);
+            }
+        }
+    }
+
+    /** @return array{org:string, name:string, status:string, as_of:?string, elapsed_ms:?int, message:?string, grid:?ComponentGrid, prev:?ComponentGrid}|null */
+    private static function readOrgCache(string $key): ?array
+    {
+        $file = sys_get_temp_dir() . '/gfh-olap-cache/' . md5($key) . '.cache';
+        if (!is_file($file) || (time() - (int) @filemtime($file)) >= 60) {
+            return null;
+        }
+        $raw = @file_get_contents($file);
+        if (!is_string($raw) || $raw === '') {
+            return null;
+        }
+        $val = @unserialize($raw, ['allowed_classes' => [ComponentGrid::class]]);
+        return is_array($val) && ($val['grid'] ?? null) instanceof ComponentGrid ? $val : null;
+    }
+
+    /** @param array<string, mixed> $result */
+    private static function writeOrgCache(string $key, array $result): void
+    {
+        $dir = sys_get_temp_dir() . '/gfh-olap-cache';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        @file_put_contents($dir . '/' . md5($key) . '.cache', serialize($result), LOCK_EX);
     }
 }

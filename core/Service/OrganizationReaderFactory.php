@@ -115,6 +115,7 @@ final class OrganizationReaderFactory
                 \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
                 \PDO::ATTR_EMULATE_PREPARES => false,
                 \PDO::ATTR_TIMEOUT => self::CONNECT_TIMEOUT_SECONDS,
+                \PDO::ATTR_PERSISTENT => PHP_SAPI !== 'cli',
             ]);
 
             $pdo->exec(

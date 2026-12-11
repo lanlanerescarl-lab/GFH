@@ -168,6 +168,7 @@ final class Database
                 \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
                 \PDO::ATTR_EMULATE_PREPARES => false,
                 \PDO::ATTR_TIMEOUT => 10,
+                \PDO::ATTR_PERSISTENT => PHP_SAPI !== 'cli',
             ]);
         } catch (\PDOException $exception) {
             throw new \RuntimeException(
@@ -177,13 +178,14 @@ final class Database
             );
         }
 
-        $pdo->exec("SET TIME ZONE 'UTC'");
-        $pdo->exec('SET application_name = ' . $pdo->quote($applicationName));
-
         if ($createSchema && $schema !== 'public') {
             $pdo->exec('CREATE SCHEMA IF NOT EXISTS "' . $schema . '"');
         }
-        $pdo->exec('SET search_path TO "' . $schema . '"');
+        $pdo->exec(
+            "SET TIME ZONE 'UTC'; "
+            . 'SET application_name = ' . $pdo->quote($applicationName) . '; '
+            . 'SET search_path TO "' . $schema . '"',
+        );
 
         return $pdo;
     }

@@ -70,6 +70,7 @@ async function mount(element, options = {}) {
 
   let busy = null;
   let searchTimer = null;
+  let runTimer = null;
   let disposed = false;
   const queryCache = new Map();
 
@@ -122,7 +123,8 @@ async function mount(element, options = {}) {
   }
 
   // ---------------------------------------------------------------- handlers for the controls
-  const change = (patch, { keepPreset = false } = {}) => { store.set({ breadcrumb: [], ...(keepPreset ? {} : { preset: null }), ...patch }); return run(); };
+  const debouncedRun = () => { clearTimeout(runTimer); runTimer = setTimeout(() => { if (!disposed) run(); }, 280); };
+  const change = (patch, { keepPreset = false, debounce = false } = {}) => { clearTimeout(runTimer); store.set({ breadcrumb: [], ...(keepPreset ? {} : { preset: null }), ...patch }); return debounce ? debouncedRun() : run(); };
   const handlers = {
     onPreset(key) {
       const preset = catalog.presets.find((p) => p.key === key);
@@ -148,13 +150,13 @@ async function mount(element, options = {}) {
       if (item) change({ [axis]: [...s[axis], item], rank: 'label', topN: null });
     },
     onRemoveLevel(axis, i) { change({ [axis]: store.get()[axis].filter((_, k) => k !== i), rank: 'label', topN: null }); },
-    onMeasures(list) { change({ measures: list }); },
+    onMeasures(list) { change({ measures: list }, { debounce: true }); },
     onTotals(patch) { change({ totals: { ...store.get().totals, ...patch } }); },
     onRank(v) { change({ rank: v }); },
     onTop(n) { change({ topN: n }); },
     onCompare(v) { change({ compare: v }); },
     onTimeAgg(v) { change({ timeAggregation: v }); },
-    onOrgs(list) { change({ selectedOrgs: list }, { keepPreset: true }); },
+    onOrgs(list) { change({ selectedOrgs: list }, { keepPreset: true, debounce: true }); },
     onSwap() { const patch = swapPatch(store.get()); if (patch) change(patch); },
     onRemoveFilter(i) { change({ filters: store.get().filters.filter((_, k) => k !== i) }); },
     onAddFilter(filter) {

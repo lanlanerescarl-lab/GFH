@@ -21,6 +21,9 @@ use Olap\Query\Settings;
  */
 final class OlapHostService
 {
+    /** @var array<string, Catalog> */
+    private static array $catalogCache = [];
+
     public function __construct(
         private readonly string $catalogPath,
         private readonly SuperAdminOrganizationRepository $organizations,
@@ -32,7 +35,7 @@ final class OlapHostService
 
     public function catalog(): Catalog
     {
-        return (new CatalogLoader())->load($this->catalogPath);
+        return self::$catalogCache[$this->catalogPath] ??= (new CatalogLoader())->load($this->catalogPath);
     }
 
     public function groupApi(): OlapApi
