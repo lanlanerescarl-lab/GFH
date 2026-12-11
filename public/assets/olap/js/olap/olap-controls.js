@@ -34,7 +34,7 @@ export function renderControls(container, ctx) {
 
   const parts = [];
   parts.push(section('Analysis',
-    field('Preset analyses', 'preset', [['', 'Choose a preset\u2026'], ...catalog.presets.map((p) => [p.key, p.title])], '', (v) => v && handlers.onPreset(v)),
+    field('Preset analyses', 'preset', [['', 'Choose a preset\u2026'], ...catalog.presets.map((p) => [p.key, p.title])], state.preset || '', (v) => v && handlers.onPreset(v)),
     state.across
       ? h('div', { class: 'olap-notice' }, h('p', {}, 'This analysis puts two cubes side by side. Change the cube to build your own analysis.'),
         h('button', { type: 'button', class: 'olap-button', 'data-fid': 'back-to-cube', onclick: () => handlers.onCube(catalog.cubes[0].name) }, 'Back to one cube'))

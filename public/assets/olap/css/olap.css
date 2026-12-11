@@ -18,7 +18,7 @@
   --olap-font-heading: 'Source Serif 4', Georgia, 'Times New Roman', serif;
 }
 
-.olap { background: var(--olap-c50); color: var(--olap-ink); font: 400 14px/1.5 var(--olap-font); padding: 16px; min-height: 100%; }
+.olap { background: var(--olap-c50); color: var(--olap-ink); font: 400 14px/1.5 var(--olap-font); padding: 16px; min-height: 100%; border-radius: var(--olap-radius-card); }
 .olap *, .olap-menu, .olap-drawer, .olap-drawer * { box-sizing: border-box; }
 .olap h1, .olap h2, .olap h3, .olap-drawer h2 { font-family: var(--olap-font-heading); color: var(--olap-c800); margin: 0; }
 .olap-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
@@ -26,12 +26,13 @@
 .olap-skip:focus { left: 8px; }
 :is(.olap, .olap-menu, .olap-drawer) :focus-visible { outline: 3px solid var(--olap-c800); outline-offset: 2px; }
 
-.olap-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 12px; }
+.olap-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--olap-c100); }
 .olap-title { font-size: 24px; font-weight: 700; margin-right: auto; }
 .olap-asof { margin: 0; color: var(--olap-muted); }
 .olap-actions { display: flex; gap: 8px; }
 
-.olap-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; min-height: 36px; }
+.olap-strip { display: grid; gap: 6px; margin-bottom: 12px; min-height: 36px; }
+.olap-strip-row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
 .olap-strip-item, .olap-chip-org { display: inline-flex; align-items: center; background: var(--olap-white); border: 1px solid var(--olap-c100); border-radius: 999px; padding: 4px 12px; }
 .olap-good { background: var(--olap-green-bg); border-color: var(--olap-green); }
 .olap-warn { background: var(--olap-amber-bg); border-color: var(--olap-amber); }
@@ -77,7 +78,7 @@
 .olap-segmented { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .olap-segment { position: relative; }
 .olap-segment input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.olap-segment label { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--olap-c300); border-radius: var(--olap-radius-control); background: var(--olap-white); font-weight: 600; color: var(--olap-c800); cursor: pointer; }
+.olap-segment label { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 5px 10px; font-size: 13px; white-space: nowrap; border: 1px solid var(--olap-c300); border-radius: var(--olap-radius-control); background: var(--olap-white); font-weight: 600; color: var(--olap-c800); cursor: pointer; }
 .olap-segment input:not(:checked):hover + label { background: var(--olap-c50); }
 .olap-segment input:checked + label { background: var(--olap-c800); color: var(--olap-white); border-color: var(--olap-c800); }
 .olap-segment input:checked + label::before { content: '\2713\00a0'; }

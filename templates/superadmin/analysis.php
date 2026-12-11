@@ -19,10 +19,6 @@ $this->start('head');
 <?php
 $this->end();
 ?>
-<?= $this->partial('partials/page-header', [
-    'title' => 'Analysis across organizations',
-    'subtitle' => 'Interactive OLAP analysis across active organizations using read-only reader connections.',
-]) ?>
 <div
     id="olap-root"
     data-api-base="<?= $this->e($apiBase) ?>"

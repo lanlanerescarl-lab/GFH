@@ -44,7 +44,7 @@ export function initialState({ catalog, mode, organizations }) {
     filters: [],
     totals: { grand: true, subtotals: false },
     rank: 'label', topN: null, compare: null, timeAggregation: 'end_of_period',
-    across: null, view: 'pivot', breadcrumb: [],
+    preset: null, across: null, view: 'pivot', breadcrumb: [],
     notice: null, adder: emptyAdder(), crumbFocus: { axis: 'rows', index: 0 },
     status: 'idle', result: null, error: null, warnings: [],
   };
@@ -75,7 +75,7 @@ export function toAcross(state) {
 /** The state a preset analysis stands for. */
 export function presetPatch(state, preset) {
   const r = preset.request;
-  const base = { breadcrumb: [], error: null, compare: null, rank: 'label', topN: null, view: preset.view === 'pivot' ? 'pivot' : state.view };
+  const base = { preset: preset.key, breadcrumb: [], error: null, compare: null, rank: 'label', topN: null, view: preset.view === 'pivot' ? 'pivot' : state.view };
   if (r.action === 'drill_across') {
     return { ...base, across: { rows: r.rows, columns: r.columns || [], measures: r.measures, filters: r.filters || [], totals: r.totals, options: r.options, derived: r.derived }, cube: null };
   }
@@ -96,7 +96,7 @@ export function cubePatch(state, cubeName) {
   const columns = state.columns.filter(has);
   if (rows.length === 0) rows = defaultAxes(cube).rows;
   return {
-    cube: cubeName, across: null, rows, columns, measures: cube.default_measures.slice(0, 3), breadcrumb: [], compare: null,
+    preset: null, cube: cubeName, across: null, rows, columns, measures: cube.default_measures.slice(0, 3), breadcrumb: [], compare: null,
     filters: state.filters.filter(has), rank: 'label', topN: null, timeAggregation: 'end_of_period',
   };
 }

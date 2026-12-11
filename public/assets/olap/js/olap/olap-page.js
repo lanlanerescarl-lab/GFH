@@ -13,8 +13,8 @@ import {
 
 /** The ways to look at a result. */
 export const VIEWS = [
-  { key: 'pivot', label: 'Pivot table with heat shading', render: (el, result, o) => renderPivot(el, result, { heat: true, ...o }) },
-  { key: 'table', label: 'Plain table', render: (el, result, o) => renderFlat(el, result, o) },
+  { key: 'pivot', label: 'Pivot (heat)', render: (el, result, o) => renderPivot(el, result, { heat: true, ...o }) },
+  { key: 'table', label: 'Table', render: (el, result, o) => renderFlat(el, result, o) },
   ...CHART_VIEWS,
 ];
 
@@ -112,7 +112,7 @@ async function mount(element, options = {}) {
   }
 
   // ---------------------------------------------------------------- handlers for the controls
-  const change = (patch) => { store.set({ breadcrumb: [], ...patch }); return run(); };
+  const change = (patch, { keepPreset = false } = {}) => { store.set({ breadcrumb: [], ...(keepPreset ? {} : { preset: null }), ...patch }); return run(); };
   const handlers = {
     onPreset(key) {
       const preset = catalog.presets.find((p) => p.key === key);
@@ -144,7 +144,7 @@ async function mount(element, options = {}) {
     onTop(n) { change({ topN: n }); },
     onCompare(v) { change({ compare: v }); },
     onTimeAgg(v) { change({ timeAggregation: v }); },
-    onOrgs(list) { change({ selectedOrgs: list }); },
+    onOrgs(list) { change({ selectedOrgs: list }, { keepPreset: true }); },
     onSwap() { const patch = swapPatch(store.get()); if (patch) change(patch); },
     onRemoveFilter(i) { change({ filters: store.get().filters.filter((_, k) => k !== i) }); },
     onAddFilter(filter) {
@@ -289,29 +289,33 @@ async function mount(element, options = {}) {
   function renderStrip() {
     const s = store.get();
     const meta = s.result?.meta;
-    const items = [];
-    if (s.status === 'loading') items.push(h('span', { class: 'olap-strip-item' }, 'Loading\u2026'));
-    if (s.notice) items.push(h('span', { class: 'olap-strip-item olap-bad', role: 'alert' }, h('span', { 'aria-hidden': 'true' }, '\u2715 '), s.notice));
+    const metrics = [];
+    const orgsRow = [];
+    if (s.status === 'loading') metrics.push(h('span', { class: 'olap-strip-item' }, 'Loading\u2026'));
+    if (s.notice) metrics.push(h('span', { class: 'olap-strip-item olap-bad', role: 'alert' }, h('span', { 'aria-hidden': 'true' }, '\u2715 '), s.notice));
     if (meta) {
-      items.push(h('span', { class: 'olap-strip-item' }, `As of ${formatAsOf(meta.as_of)}`));
-      items.push(h('span', { class: 'olap-strip-item' }, `${meta.row_count.toLocaleString('en-PH')} rows read, ${meta.cell_count.toLocaleString('en-PH')} cells shown`));
+      metrics.push(h('span', { class: 'olap-strip-item' }, `As of ${formatAsOf(meta.as_of)}`));
+      metrics.push(h('span', { class: 'olap-strip-item' }, `${meta.row_count.toLocaleString('en-PH')} rows read, ${meta.cell_count.toLocaleString('en-PH')} cells shown`));
       if (meta.cost_complete_pct !== null && meta.cost_complete_pct !== undefined) {
         const low = meta.cost_complete_pct < 95;
-        items.push(h('span', { class: `olap-strip-item ${low ? 'olap-warn' : 'olap-good'}` },
+        metrics.push(h('span', { class: `olap-strip-item ${low ? 'olap-warn' : 'olap-good'}` },
           h('span', { 'aria-hidden': 'true' }, low ? '\u26A0 ' : '\u2713 '), `Cost data ${formatValue(meta.cost_complete_pct, { format: 'percent', decimals: 2 })} complete`,
           low ? ' (profit and margin cover costed sales only)' : ''));
       }
       if (meta.truncated) {
-        items.push(h('span', { class: 'olap-strip-item olap-warn' }, h('span', { 'aria-hidden': 'true' }, '\u26A0 '), 'Truncated: only the first cells are shown. Add a filter or use fewer levels.'));
+        metrics.push(h('span', { class: 'olap-strip-item olap-warn' }, h('span', { 'aria-hidden': 'true' }, '\u26A0 '), 'Truncated: only the first cells are shown. Add a filter or use fewer levels.'));
       }
       (meta.sources || []).forEach((src) => {
         const [icon, word] = CHIP[src.status] || ['?', src.status];
-        items.push(h('span', { class: `olap-chip-org olap-org-${src.status}`, title: src.message || false }, h('span', { 'aria-hidden': 'true' }, `${icon} `), `${src.name}: ${word}`,
+        orgsRow.push(h('span', { class: `olap-chip-org olap-org-${src.status}`, title: src.message || false }, h('span', { 'aria-hidden': 'true' }, `${icon} `), `${src.name}: ${word}`,
           src.status === 'stale' ? `, from ${formatAsOf(src.as_of)}` : ''));
       });
-      meta.warnings.filter((w) => !['truncated', 'cost_incomplete'].includes(w.code)).forEach((w) => items.push(h('span', { class: 'olap-strip-item olap-warn' }, h('span', { 'aria-hidden': 'true' }, '\u26A0 '), w.message)));
+      meta.warnings.filter((w) => !['truncated', 'cost_incomplete'].includes(w.code)).forEach((w) => orgsRow.push(h('span', { class: 'olap-strip-item olap-warn' }, h('span', { 'aria-hidden': 'true' }, '\u26A0 '), w.message)));
     }
-    strip.replaceChildren(...items);
+    const rows = [];
+    if (metrics.length > 0) rows.push(h('div', { class: 'olap-strip-row' }, ...metrics));
+    if (orgsRow.length > 0) rows.push(h('div', { class: 'olap-strip-row olap-strip-orgs' }, ...orgsRow));
+    strip.replaceChildren(...rows);
   }
 
   function renderResults() {
