@@ -44,6 +44,7 @@ use Gfh\Core\Service\SuperAdminOrganizationQueryService;
 use Gfh\Core\Service\SuperAdminOverviewService;
 use Gfh\Core\Service\SuperAdminPermissionService;
 use Gfh\Core\Service\SuperAdminProvisioningService;
+use Gfh\Core\Service\SuperAdminReportsService;
 use Gfh\Core\Service\SuperAdminUserQueryService;
 use Gfh\Core\Service\SuperAdminUserService;
 use Gfh\Core\Extension\ExtensionLoader;
@@ -359,12 +360,25 @@ final class Services
         ));
     }
 
-    /** Read-only Super Admin Overview queries (core DB only). */
+    /** Read-only Super Admin Overview queries (core DB + org_contract financials). */
     public function superAdminOverview(): SuperAdminOverviewService
     {
         return $this->once('superadmin-overview', fn (): SuperAdminOverviewService => new SuperAdminOverviewService(
             new SuperAdminOrganizationRepository($this->core()),
             new SuperAdminAuditRepository($this->core()),
+            $this->permissions(),
+            $this->superAdminConsolidation(),
+            $this->organizationContractReader(),
+        ));
+    }
+
+    /** Read-only Super Admin Consolidated Reports queries (SA.3b-2; gfh_reader only). */
+    public function superAdminReports(): SuperAdminReportsService
+    {
+        return $this->once('superadmin-reports', fn (): SuperAdminReportsService => new SuperAdminReportsService(
+            new SuperAdminOrganizationRepository($this->core()),
+            $this->superAdminConsolidation(),
+            $this->organizationContractReader(),
             $this->permissions(),
         ));
     }

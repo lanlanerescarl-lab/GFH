@@ -971,3 +971,29 @@ Status: written, not run: owner check pending (no PHP, PHPUnit, or PostgreSQL av
 ## Browser hand-check, Batch SA.3b-1 Super Admin sales consolidation logic
 
 No Super Admin pages or templates change in SA.3b-1 (pure consolidation logic only). After running the PHPUnit suites, confirm `/superadmin` and `/superadmin/reports` still load normally with no PHP warnings or errors.
+## Batch SA.3b-2 Super Admin Overview financials and Consolidated Reports: the tests that check it
+
+Status: written, not run: owner check pending (no PHP, PHPUnit, Node, or PostgreSQL available in the builder environment). No migration, no grant edit, no route change, and no change to `OrganizationContractReader` or `SuperAdminConsolidationService`. Owner must run `php bin/publish-assets.php` to publish `templates/superadmin/assets/css/app.css` and `templates/superadmin/assets/js/charts.js`.
+
+- `tests/Unit/SuperAdminBatch3b2UnitTest.php` (not run — no PHP available):
+  - Service-level authorization on `SuperAdminOverviewService::overview()` and `SuperAdminReportsService::report()`: refuses org staff, inactive, and pending actors with HTTP 403 before contacting any organization.
+  - `SuperAdminOverviewService` in `Today` mode: headline KPIs stay on today while `sparkline_series` uses trailing 7 days, operational indicators aggregate across connected organizations, alerts group by organization, and broken organizations are excluded cleanly with single-contact memoization.
+  - `SuperAdminReportsService`: invalid dates (`2026-02-30`) and reversed ranges (`from > to`) return field errors before contacting any organization; `Year` mode groups daily series into 12 calendar months with exact `Decimal` math and net-sales-weighted `cost_complete_pct`.
+  - Static template and CSS checks: zero `Gross Margin` column, zero external `http://`/`https://` hosts, and token-only `templates/superadmin/assets/css/app.css`.
+- `tests/Database/SuperAdminBatch3b2Test.php` (not run — no PHP available):
+  - Role matrix on `/superadmin` and `/superadmin/reports` through real `App`/`Router`/`core/routes.php` (`super_admin` and `group_viewer` 200 with `no-store`; org `admin`/`manager`/`staff`/`cashier` 403; guest and customer redirected to sign-in).
+  - End-to-end rendering of Overview (`?period=today`) and all 4 Reports tabs (`breakdown`, `comparison` with `compare=1`, `stages`, `measures`), HTML escaping of organization names, alert messages, stage labels, and measure labels, inclusion/exclusion notice, single-contact-per-org-per-request, zero write SQL, zero app-connection calls, zero secrets, and zero `Gross Margin` column.
+  - Empty states and all-organizations-down graceful 200 notices, plus HTTP 422 inline field errors on invalid periods (`?period=bogus`, `2026-02-30`, `2026-13`, `from > to`).
+- `tests/js/superadmin-charts.test.js` (not run — no Node available):
+  - Verifies `readChartTheme`, `buildChartConfig` (line, bar, and sparkline without axes/legend/tooltips/points), `mountSuperAdminCharts`, and absence of `innerHTML` sinks or external hosts in `templates/superadmin/assets/js/charts.js`.
+- Updated `tests/Database/SuperAdminBatch1aTest.php` (`'reports'` placeholder flag `true` -> `false` and updated subtitle).
+
+## Browser hand-check, Batch SA.3b-2 Super Admin Overview financials and Consolidated Reports
+
+First run `php bin/publish-assets.php`, start the server (`php -S localhost:8000 -t public`), and sign in at `/superadmin/sign-in` as a `super_admin` (then repeat read-only checks as `group_viewer`):
+
+1. **Overview period presets (`/superadmin`):** Switch between `Today`, `Month to date`, and `Last 30 days`. Confirm the 5 KPI cards update, `Today` keeps headline figures on today while showing trailing 7-day sparklines, and no `Gross Margin` column appears anywhere.
+2. **Overview charts, indicators & alerts (`/superadmin`):** Confirm **Gross Profit and Net Sales Trend** and **Organization Performance** render via the local `chart.js` with expandable data tables, **Current cross-organization indicators** displays the snapshot note (`Current snapshot, not filtered by the period.`), and **Important organization alerts** groups active alerts by organization with links to `/superadmin/organizations/{slug}`.
+3. **Consolidated Reports filters & tabs (`/superadmin/reports`):** Test `Day`, `Month`, `Year` (12 monthly rows), and `Date range`, select organization chips, toggle `Compare to prior period`, and switch across all 4 tabs (`Period breakdown`, `Organization comparison`, `Order stages`, `Extension measures`). Confirm URL query parameters stay shareable, totals match, and no CSV export or `Gross Margin` column exists.
+4. **Invalid period & broken org handling:** Visit `/superadmin?period=bogus` and `/superadmin/reports?type=day&date=2026-02-30` and confirm clean inline errors with HTTP 422 (no 500). With one organization disconnected or unreachable, confirm the inclusion count (`X of Y active organizations`) and exclusion notice appear without breaking the page.
+5. **Responsive & zero-JS check:** In DevTools at `320 px` width and with JavaScript disabled, confirm Overview and Reports remain legible with zero horizontal page overflow and accessible data tables.
