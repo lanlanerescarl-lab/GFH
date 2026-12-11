@@ -1,0 +1,134 @@
+/* OLAP analysis page. Admin look and feel. Re-theme by overriding the --olap-* variables on :root.
+   Fonts are the module's own files (../fonts): nothing is loaded from another site. */
+
+@font-face { font-family: 'Inter'; font-weight: 400; font-style: normal; font-display: swap; src: url('../fonts/inter-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 500; font-style: normal; font-display: swap; src: url('../fonts/inter-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 600; font-style: normal; font-display: swap; src: url('../fonts/inter-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 700; font-style: normal; font-display: swap; src: url('../fonts/inter-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Source Serif 4'; font-weight: 600; font-style: normal; font-display: swap; src: url('../fonts/source-serif-4-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Source Serif 4'; font-weight: 700; font-style: normal; font-display: swap; src: url('../fonts/source-serif-4-latin-700-normal.woff2') format('woff2'); }
+
+:root {
+  --olap-c50: #EFF3FF; --olap-c100: #C6DBEF; --olap-c200: #9ECAE1; --olap-c300: #6BAED6; --olap-c500: #3182BD; --olap-c800: #08519C;
+  --olap-ink: #1a2a3a; --olap-muted: #43586d; --olap-white: #ffffff;
+  --olap-green: #16a34a; --olap-green-bg: #F0FDF4; --olap-amber: #d97706; --olap-amber-bg: #FFFBEB; --olap-red: #dc2626; --olap-red-bg: #FEF2F2;
+  --olap-radius-card: 10px; --olap-radius-control: 8px;
+  --olap-shadow: 0 1px 4px rgba(8, 81, 156, 0.06); --olap-shadow-overlay: 0 12px 32px rgba(8, 81, 156, 0.18);
+  --olap-font: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --olap-font-heading: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+}
+
+.olap { background: var(--olap-c50); color: var(--olap-ink); font: 400 14px/1.5 var(--olap-font); padding: 16px; min-height: 100%; }
+.olap *, .olap-menu, .olap-drawer, .olap-drawer * { box-sizing: border-box; }
+.olap h1, .olap h2, .olap h3, .olap-drawer h2 { font-family: var(--olap-font-heading); color: var(--olap-c800); margin: 0; }
+.olap-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.olap-skip { position: absolute; left: -9999px; top: 8px; background: var(--olap-white); padding: 8px 12px; border-radius: var(--olap-radius-control); z-index: 100; }
+.olap-skip:focus { left: 8px; }
+:is(.olap, .olap-menu, .olap-drawer) :focus-visible { outline: 3px solid var(--olap-c800); outline-offset: 2px; }
+
+.olap-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 12px; }
+.olap-title { font-size: 24px; font-weight: 700; margin-right: auto; }
+.olap-asof { margin: 0; color: var(--olap-muted); }
+.olap-actions { display: flex; gap: 8px; }
+
+.olap-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; min-height: 36px; }
+.olap-strip-item, .olap-chip-org { display: inline-flex; align-items: center; background: var(--olap-white); border: 1px solid var(--olap-c100); border-radius: 999px; padding: 4px 12px; }
+.olap-good { background: var(--olap-green-bg); border-color: var(--olap-green); }
+.olap-warn { background: var(--olap-amber-bg); border-color: var(--olap-amber); }
+.olap-bad { background: var(--olap-red-bg); border: 2px solid var(--olap-red); }
+.olap-org-available { background: var(--olap-green-bg); border-color: var(--olap-green); }
+.olap-org-stale { background: var(--olap-amber-bg); border: 2px solid var(--olap-amber); }
+.olap-org-unavailable { background: var(--olap-red-bg); border: 2px dashed var(--olap-red); }
+
+.olap-layout { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .olap-layout { grid-template-columns: minmax(0, 1fr); } }
+.olap-controls { display: grid; gap: 12px; }
+.olap-card { background: var(--olap-white); border: 1px solid var(--olap-c100); border-radius: var(--olap-radius-card); box-shadow: var(--olap-shadow); padding: 12px 16px; }
+.olap-card-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+.olap-subtitle { font: 600 13px var(--olap-font); color: var(--olap-ink); margin: 8px 0 4px; }
+.olap-results { background: var(--olap-white); border: 1px solid var(--olap-c100); border-radius: var(--olap-radius-card); box-shadow: var(--olap-shadow); padding: 12px 16px; min-width: 0; }
+
+.olap-field { display: grid; gap: 4px; margin-bottom: 8px; }
+.olap-field label, .olap-field legend { font-weight: 600; }
+.olap-hint, .olap-note { color: var(--olap-muted); margin: 4px 0; }
+.olap-select, .olap-input, .olap-button {
+  font: inherit; color: var(--olap-ink); background: var(--olap-white); border: 1px solid var(--olap-c300); border-radius: var(--olap-radius-control); padding: 8px 12px; min-height: 36px;
+}
+.olap-select, .olap-input { width: 100%; }
+.olap-button { cursor: pointer; font-weight: 600; color: var(--olap-c800); transition: background 150ms; }
+.olap-button:hover:not(:disabled) { background: var(--olap-c50); }
+.olap-button:disabled { color: var(--olap-muted); border-color: var(--olap-c100); cursor: not-allowed; }
+.olap-button-primary { background: var(--olap-c800); border-color: var(--olap-c800); color: var(--olap-white); }
+.olap-button-primary:hover:not(:disabled) { background: #063d77; border-color: #063d77; }
+.olap-button-primary:disabled { background: var(--olap-c100); color: var(--olap-muted); }
+.olap-button-quiet { border-color: transparent; background: transparent; }
+.olap-check { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.olap-check input { width: 18px; height: 18px; accent-color: var(--olap-c500); }
+.olap-axis-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; margin-bottom: 4px; }
+.olap-axis-row .olap-field { margin-bottom: 0; }
+.olap-chips { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.olap-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--olap-c50); border: 1px solid var(--olap-c300); border-radius: 999px; padding: 2px 4px 2px 12px; }
+.olap-chip-remove { border: 0; background: transparent; font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 8px; border-radius: 999px; color: var(--olap-c800); }
+.olap-adder summary { cursor: pointer; font-weight: 600; color: var(--olap-c800); padding: 4px 0; }
+.olap-members { max-height: 200px; overflow: auto; border: 1px solid var(--olap-c100); border-radius: var(--olap-radius-control); padding: 4px 8px; margin: 8px 0; }
+.olap-notice { background: var(--olap-c50); border: 1px solid var(--olap-c200); border-radius: var(--olap-radius-control); padding: 8px 12px; }
+
+.olap-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 8px; }
+.olap-segmented { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.olap-segment { position: relative; }
+.olap-segment input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.olap-segment label { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--olap-c300); border-radius: var(--olap-radius-control); background: var(--olap-white); font-weight: 600; color: var(--olap-c800); cursor: pointer; }
+.olap-segment input:not(:checked):hover + label { background: var(--olap-c50); }
+.olap-segment input:checked + label { background: var(--olap-c800); color: var(--olap-white); border-color: var(--olap-c800); }
+.olap-segment input:checked + label::before { content: '\2713\00a0'; }
+.olap-segment input:focus-visible + label { outline: 3px solid var(--olap-c800); outline-offset: 2px; }
+.olap-crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 0 0 8px; align-items: center; }
+.olap-crumbs li + li::before { content: '\203A'; margin-right: 4px; color: var(--olap-muted); }
+.olap-crumb { border: 0; background: transparent; color: var(--olap-c800); font-weight: 600; text-decoration: underline; cursor: pointer; padding: 4px; }
+
+.olap-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--olap-c100); border-radius: var(--olap-radius-control); }
+.olap-pivot { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
+.olap-pivot th, .olap-pivot td { padding: 6px 12px; border-bottom: 1px solid var(--olap-c50); text-align: right; white-space: nowrap; }
+.olap-pivot thead th { position: sticky; top: 0; background: var(--olap-c50); color: var(--olap-c800); font-weight: 600; z-index: 2; border-bottom: 1px solid var(--olap-c200); }
+.olap-pivot .olap-rowhead, .olap-pivot .olap-corner { text-align: left; }
+.olap-pivot .olap-rowhead { background: var(--olap-white); font-weight: 500; }
+.olap-repeat { color: var(--olap-muted); }
+.olap-pivot .olap-colhead { text-align: center; }
+.olap-member { font: inherit; font-weight: inherit; color: var(--olap-c800); background: transparent; border: 0; padding: 2px 4px; border-radius: 4px; cursor: pointer; text-decoration: underline dotted; }
+.olap-member:hover { background: var(--olap-c100); }
+.olap-pivot tr.olap-subtotal :is(th, td) { background: var(--olap-c50); font-weight: 600; border-top: 1px solid var(--olap-c200); }
+.olap-pivot tr.olap-total :is(th, td) { background: var(--olap-c100); font-weight: 700; border-top: 2px solid var(--olap-c800); }
+.olap-heat { background: color-mix(in srgb, var(--olap-c300) calc(var(--heat, 0) * 100%), var(--olap-c50)); }
+.olap-heat-high { font-weight: 700; }
+.olap-nodata { color: var(--olap-muted); }
+.olap-up { font-weight: 600; } .olap-down { font-weight: 600; font-style: italic; }
+.olap-cell { cursor: default; }
+
+.olap-error, .olap-empty { background: var(--olap-red-bg); border-left: 4px solid var(--olap-red); border-radius: var(--olap-radius-control); padding: 12px 16px; }
+.olap-empty { background: var(--olap-c50); border-left-color: var(--olap-c500); }
+
+.olap-menu { position: absolute; z-index: 50; min-width: 200px; background: var(--olap-white); border: 1px solid var(--olap-c200); border-radius: var(--olap-radius-control); box-shadow: var(--olap-shadow-overlay); padding: 4px; font: 400 14px/1.5 var(--olap-font); color: var(--olap-ink); }
+.olap-menuitem { display: block; width: 100%; text-align: left; font: inherit; background: transparent; border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; color: var(--olap-ink); }
+.olap-menuitem:hover:not(:disabled), .olap-menuitem:focus { background: var(--olap-c50); }
+.olap-menuitem:disabled { color: var(--olap-muted); cursor: not-allowed; }
+.olap-backdrop { position: fixed; inset: 0; background: rgba(8, 81, 156, 0.35); z-index: 59; }
+.olap-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(960px, 100%); z-index: 60; background: var(--olap-white); box-shadow: var(--olap-shadow-overlay); display: flex; flex-direction: column; padding: 16px; gap: 8px; font: 400 14px/1.5 var(--olap-font); color: var(--olap-ink); }
+.olap-drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.olap-drawer h2 { font-size: 20px; }
+.olap-drawer-body { flex: 1; min-height: 0; overflow: auto; }
+.olap-drawer-body .olap-scroll { max-height: none; }
+.olap-drawer-footer { display: flex; gap: 12px; align-items: center; justify-content: flex-end; }
+.olap-reconciliation { margin: 0; padding: 8px 12px; border-radius: var(--olap-radius-control); border-left: 4px solid var(--olap-c500); background: var(--olap-c50); }
+.olap-match { border-left-color: var(--olap-green); background: var(--olap-green-bg); }
+.olap-mismatch { border-left-color: var(--olap-red); background: var(--olap-red-bg); }
+.olap-badge { font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .olap-button { transition: none; } }
+
+.olap-view-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; font-size: 11px; font-weight: 700; border-radius: 999px; background: var(--olap-c50); color: var(--olap-c800); border: 1px solid var(--olap-c200); vertical-align: middle; }
+.olap-segment input:checked + label .olap-view-badge { background: var(--olap-white); color: var(--olap-c800); border-color: var(--olap-white); }
+.olap-chart-card { display: grid; gap: 12px; }
+.olap-chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.olap-chart-caption { font-weight: 600; color: var(--olap-c800); }
+.olap-chart-wrap { position: relative; height: 360px; min-height: 280px; width: 100%; }
+.olap-chart-table summary { cursor: pointer; font-weight: 600; color: var(--olap-c800); padding: 4px 0; }
+.olap-chart-table-host { margin-top: 8px; }

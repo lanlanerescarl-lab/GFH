@@ -1,0 +1,1233 @@
+{
+ "catalog_version": 1,
+ "schema": "olap",
+ "dimensions": {
+  "time": {
+   "label": "Time",
+   "alias": "t",
+   "table": "dim_time",
+   "key_column": "date_key",
+   "date_column": "full_date",
+   "levels": {
+    "year": {
+     "label": "Year",
+     "key": "year",
+     "label_column": "year",
+     "sort": "year",
+     "conformed": true,
+     "ordered": true,
+     "key_type": "int"
+    },
+    "quarter": {
+     "label": "Quarter",
+     "key": "year_quarter",
+     "label_column": "quarter_label",
+     "sort": "year_quarter",
+     "conformed": true,
+     "ordered": true
+    },
+    "month": {
+     "label": "Month",
+     "key": "year_month",
+     "label_column": "month_label",
+     "sort": "year_month",
+     "conformed": true,
+     "ordered": true
+    },
+    "iso_year": {
+     "label": "ISO year",
+     "key": "iso_year",
+     "label_column": "iso_year",
+     "sort": "iso_year",
+     "conformed": true,
+     "ordered": true,
+     "key_type": "int"
+    },
+    "week": {
+     "label": "Week",
+     "key": "year_week",
+     "label_column": "week_label",
+     "sort": "year_week",
+     "conformed": true,
+     "ordered": true
+    },
+    "day": {
+     "label": "Day",
+     "key": "date_key",
+     "label_column": "day_label",
+     "sort": "date_key",
+     "conformed": true,
+     "ordered": true,
+     "key_type": "int"
+    },
+    "weekday": {
+     "label": "Weekday",
+     "key": "weekday_no",
+     "label_column": "weekday_name",
+     "sort": "weekday_no",
+     "conformed": true,
+     "ordered": true,
+     "cycle": true,
+     "key_type": "int"
+    }
+   },
+   "hierarchies": {
+    "calendar": [
+     "year",
+     "quarter",
+     "month",
+     "day"
+    ],
+    "week": [
+     "iso_year",
+     "week",
+     "day"
+    ],
+    "weekday": [
+     "weekday"
+    ]
+   },
+   "default_hierarchy": "calendar",
+   "org_mode_start_level": "month",
+   "group_mode_start_level": "month"
+  },
+  "time_of_day": {
+   "label": "Time of day",
+   "alias": "tod",
+   "table": "dim_time_of_day",
+   "key_column": "hour_key",
+   "levels": {
+    "daypart": {
+     "label": "Daypart",
+     "key": "daypart",
+     "label_column": "daypart",
+     "sort": "daypart_sort",
+     "conformed": true
+    },
+    "hour": {
+     "label": "Hour",
+     "key": "hour_key",
+     "label_column": "hour_label",
+     "sort": "hour_key",
+     "conformed": true,
+     "ordered": true,
+     "key_type": "int"
+    }
+   },
+   "hierarchies": {
+    "daypart": [
+     "daypart",
+     "hour"
+    ]
+   },
+   "default_hierarchy": "daypart",
+   "org_mode_start_level": "daypart",
+   "group_mode_start_level": "daypart"
+  },
+  "product": {
+   "label": "Product",
+   "alias": "p",
+   "table": "dim_product",
+   "key_column": "product_key",
+   "levels": {
+    "product_line": {
+     "label": "Product line",
+     "key": "product_line_key",
+     "label_column": "product_line",
+     "sort": "product_line",
+     "conformed": true
+    },
+    "department": {
+     "label": "Department",
+     "key": "department_key",
+     "label_column": "department",
+     "sort": "department",
+     "conformed": true,
+     "group_key": "label"
+    },
+    "category": {
+     "label": "Category",
+     "key": "category_key",
+     "label_column": "category",
+     "sort": "category",
+     "conformed": false
+    },
+    "product": {
+     "label": "Product",
+     "key": "product_id",
+     "label_column": "product",
+     "sort": "product",
+     "conformed": false,
+     "key_type": "uuid"
+    },
+    "variant": {
+     "label": "Variant",
+     "key": "variant_id",
+     "label_column": "variant_label",
+     "sort": "variant_label",
+     "conformed": false,
+     "key_type": "uuid"
+    },
+    "brand": {
+     "label": "Brand",
+     "key": "brand_key",
+     "label_column": "brand",
+     "sort": "brand",
+     "conformed": false
+    }
+   },
+   "hierarchies": {
+    "product": [
+     "product_line",
+     "department",
+     "category",
+     "product",
+     "variant"
+    ],
+    "brand": [
+     "brand"
+    ]
+   },
+   "default_hierarchy": "product",
+   "org_mode_start_level": "department",
+   "group_mode_start_level": "product_line"
+  },
+  "location": {
+   "label": "Location",
+   "alias": "l",
+   "table": "dim_location",
+   "key_column": "location_key",
+   "levels": {
+    "region": {
+     "label": "Region",
+     "key": "region_key",
+     "label_column": "region",
+     "sort": "region",
+     "conformed": true
+    },
+    "city": {
+     "label": "City",
+     "key": "city_key",
+     "label_column": "city",
+     "sort": "city_key",
+     "conformed": true
+    },
+    "branch": {
+     "label": "Branch",
+     "key": "branch_id",
+     "label_column": "branch",
+     "sort": "branch",
+     "conformed": true,
+     "group_key": "label",
+     "key_type": "uuid"
+    }
+   },
+   "hierarchies": {
+    "geography": [
+     "region",
+     "city",
+     "branch"
+    ]
+   },
+   "default_hierarchy": "geography",
+   "org_mode_start_level": "branch",
+   "group_mode_start_level": "region"
+  },
+  "customer": {
+   "label": "Customer",
+   "alias": "c",
+   "table": "dim_customer",
+   "key_column": "customer_key",
+   "levels": {
+    "customer_type": {
+     "label": "Customer type",
+     "key": "customer_type",
+     "label_column": "customer_type",
+     "sort": "customer_type",
+     "conformed": false
+    },
+    "tier": {
+     "label": "Tier",
+     "key": "tier",
+     "label_column": "tier",
+     "sort": "tier",
+     "conformed": false
+    },
+    "segment": {
+     "label": "Segment",
+     "key": "segment",
+     "label_column": "segment",
+     "sort": "segment",
+     "conformed": true
+    },
+    "customer": {
+     "label": "Customer",
+     "key": "customer_key",
+     "label_column": "customer",
+     "sort": "customer",
+     "conformed": false,
+     "key_type": "int"
+    }
+   },
+   "hierarchies": {
+    "type": [
+     "customer_type",
+     "tier",
+     "customer"
+    ],
+    "segment": [
+     "segment",
+     "customer"
+    ]
+   },
+   "default_hierarchy": "type",
+   "org_mode_start_level": "customer_type",
+   "group_mode_start_level": "segment"
+  },
+  "channel": {
+   "label": "Channel",
+   "alias": "ch",
+   "table": "dim_channel",
+   "key_column": "channel_key",
+   "levels": {
+    "channel": {
+     "label": "Channel",
+     "key": "channel",
+     "label_column": "channel_label",
+     "sort": "channel_key",
+     "conformed": true
+    }
+   },
+   "hierarchies": {
+    "channel": [
+     "channel"
+    ]
+   },
+   "default_hierarchy": "channel",
+   "org_mode_start_level": "channel",
+   "group_mode_start_level": "channel"
+  },
+  "payment_method": {
+   "label": "Payment method",
+   "alias": "pm",
+   "table": "dim_payment_method",
+   "key_column": "payment_method_key",
+   "levels": {
+    "method": {
+     "label": "Method",
+     "key": "method",
+     "label_column": "method_label",
+     "sort": "payment_method_key",
+     "conformed": true
+    }
+   },
+   "hierarchies": {
+    "method": [
+     "method"
+    ]
+   },
+   "default_hierarchy": "method",
+   "org_mode_start_level": "method",
+   "group_mode_start_level": "method"
+  },
+  "supplier": {
+   "label": "Supplier",
+   "alias": "s",
+   "table": "dim_supplier",
+   "key_column": "supplier_key",
+   "levels": {
+    "supplier": {
+     "label": "Supplier",
+     "key": "supplier_key",
+     "label_column": "supplier",
+     "sort": "supplier",
+     "conformed": false,
+     "key_type": "int"
+    }
+   },
+   "hierarchies": {
+    "supplier": [
+     "supplier"
+    ]
+   },
+   "default_hierarchy": "supplier",
+   "org_mode_start_level": "supplier",
+   "group_mode_start_level": "supplier"
+  }
+ },
+ "cubes": {
+  "sales": {
+   "label": "Sales",
+   "table": "fact_sales",
+   "grain": "One sold line (online, staff-entered and POS), excluding voided and cancelled",
+   "date_dimension": "time",
+   "dimensions": {
+    "time": {
+     "fact_key": "date_key"
+    },
+    "time_of_day": {
+     "fact_key": "hour_key"
+    },
+    "product": {
+     "fact_key": "product_key"
+    },
+    "location": {
+     "fact_key": "location_key"
+    },
+    "customer": {
+     "fact_key": "customer_key"
+    },
+    "channel": {
+     "fact_key": "channel_key"
+    }
+   },
+   "measures": {
+    "quantity": {
+     "label": "Quantity",
+     "kind": "additive",
+     "format": "quantity",
+     "decimals": 3,
+     "expr": "SUM(f.quantity)"
+    },
+    "gross_amount": {
+     "label": "Gross amount",
+     "kind": "additive",
+     "format": "currency",
+     "decimals": 2,
+     "expr": "SUM(f.gross_amount)"
+    },
+    "discount_amount": {
+     "label": "Discounts",
+     "kind": "additive",
+     "format": "currency",
+     "decimals": 2,
+     "expr": "SUM(f.discount_amount)"
+    },
+    "vat_amount": {
+     "label": "VAT",
+     "kind": "additive",
+     "format": "currency",
+     "decimals": 2,
+     "expr": "SUM(f.vat_amount)"
+    },
+    "net_sales": {
+     "label": "Net sales",
+     "kind": "additive",
+     "format": "currency",
+     "decimals": 2,
+     "expr": "SUM(f.net_sales)"
+    },
+    "cost_amount": {
+     "label": "Cost of goods sold",
+     "kind": "additive",
+     "format": "currency",
+     "decimals": 2,
+     "expr": "SUM(f.cost_amount)",
+     "note": "Costed lines only. Lines without a cost are not counted."
+    },
+    "gross_profit": {
+     "label": "Gross profit",
+     "kind": "additive",
+     "format": "currency",
+     "decimals": 2,
+     "expr": "SUM(f.gross_profit)",
+     "note": "Costed lines only. Never revenue."
+    },
+    "costed_net_sales": {
+     "label": "Net sales with a cost",
+     "kind": "additive",
+     "format": "currency",
+     "decimals": 2,
+     "expr": "COALESCE(SUM(f.net_sales) FILTER (WHERE f.has_cost), 0)"
+    },
+    "orders": {
+     "label": "Orders",
+     "kind": "distinct",
+     "format": "integer",
+     "decimals": 0,
+     "expr": "COUNT(DISTINCT f.order_id)"
+    },
+    "gross_margin_pct": {
+     "label": "Gross margin %",
+     "kind": "ratio",
+     "numerator": "gross_profit",
+     "denominator": "costed_net_sales",
+     "scale": 100,
+     "format": "percent",
+     "decimals": 2
+    },
+    "average_order_value": {
+     "label": "Average order value",
+     "kind": "ratio",
+     "numerator": "net_sales",
+     "denominator": "orders",
+     "scale": 1,
+     "format": "currency",
+     "decimals": 2
+    },
+    "discount_rate": {
+     "label": "Discount rate %",
+     "kind": "ratio",
+     "numerator": "discount_amount",
+     "denominator": "gross_amount",
+     "scale": 100,
+     "format": "percent",
+     "decimals": 2
+    },
+    "cost_complete_pct": {
+     "label": "Cost completeness %",
+     "kind": "ratio",
+     "numerator": "costed_net_sales",
+     "denominator": "net_sales",
+     "scale": 100,
+     "format": "percent",
+     "decimals": 2
+    }
+   },
+   "default_measures": [
+    "net_sales",
+    "gross_profit",
+    "gross_margin_pct"
+   ],
+   "cost_completeness": {
+    "numerator": "costed_net_sales",
+    "denominator": "net_sales"
+   },
+   "drill_through": {
+    "order": [
+     [
+      "f.date_key",
+      "asc"
+     ],
+     [
+      "f.document_no",
+      "asc"
+     ],
+     [
+      "f.line_id",
+      "asc"
+     ]
+    ],
+    "columns": [
+     {
+      "key": "document_no",
+      "label": "Document",
+      "type": "text",
+      "expr": "f.document_no"
+     },
+     {
+      "key": "date",
+      "label": "Date",
+      "type": "date",
+      "expr": "t.full_date"
+     },
+     {
+      "key": "product",
+      "label": "Product",
+      "type": "text",
+      "expr": "p.variant_label"
+     },
+     {
+      "key": "branch",
+      "label": "Branch",
+      "type": "text",
+      "expr": "l.branch"
+     },
+     {
+      "key": "customer",
+      "label": "Customer",
+      "type": "text",
+      "expr": "c.customer"
+     },
+     {
+      "key": "channel",
+      "label": "Channel",
+      "type": "text",
+      "expr": "ch.channel_label"
+     },
+     {
+      "key": "quantity",
+      "label": "Quantity",
+      "type": "number",
+      "expr": "f.quantity"
+     },
+     {
+      "key": "gross_amount",
+      "label": "Gross",
+      "type": "currency",
+      "expr": "f.gross_amount"
+     },
+     {
+      "key": "discount_amount",
+      "label": "Discount",
+      "type": "currency",
+      "expr": "f.discount_amount"
+     },
+     {
+      "key": "net_sales",
+      "label": "Net sales",
+      "type": "currency",
+      "expr": "f.net_sales"
+     },
+     {
+      "key": "cost_amount",
+      "label": "Cost",
+      "type": "currency",
+      "expr": "f.cost_amount"
+     },
+     {
+      "key": "gross_profit",
+      "label": "Gross profit",
+      "type": "currency",
+      "expr": "f.gross_profit"
+     }
+    ]
+   },
+   "warnings": []
+  },
+  "inventory": {
+   "label": "Inventory",
+   "table": "fact_inventory_daily",
+   "grain": "One variant, branch and day (end-of-day snapshot)",
+   "date_dimension": "time",
+   "dimensions": {
+    "time": {
+     "fact_key": "date_key"
+    },
+    "product": {
+     "fact_key": "product_key"
+    },
+    "location": {
+     "fact_key": "location_key"
+    }
+   },
+   "measures": {
+    "on_hand_qty": {
+     "label": "On hand",
+     "kind": "semi_additive",
+     "format": "quantity",
+     "decimals": 3,
+     "expr": "SUM(f.on_hand_qty)",
+     "time_dimension": "time",
+     "modes": [
+      "end_of_period",
+      "average_daily"
+     ]
+    },
+    "stock_value": {
+     "label": "Stock value",
+     "kind": "semi_additive",
+     "format": "currency",
+     "decimals": 2,
+     "expr": "SUM(f.stock_value)",
+     "time_dimension": "time",
+     "modes": [
+      "end_of_period",
+      "average_daily"
+     ],
+     "note": "Valued at the variant's current average cost, not at the cost on that day."
+    }
+   },
+   "default_measures": [
+    "stock_value",
+    "on_hand_qty"
+   ],
+   "cost_completeness": null,
+   "drill_through": {
+    "order": [
+     [
+      "f.date_key",
+      "asc"
+     ],
+     [
+      "p.variant_label",
+      "asc"
+     ],
+     [
+      "l.branch",
+      "asc"
+     ]
+    ],
+    "columns": [
+     {
+      "key": "date",
+      "label": "Date",
+      "type": "date",
+      "expr": "t.full_date"
+     },
+     {
+      "key": "product",
+      "label": "Product",
+      "type": "text",
+      "expr": "p.variant_label"
+     },
+     {
+      "key": "branch",
+      "label": "Branch",
+      "type": "text",
+      "expr": "l.branch"
+     },
+     {
+      "key": "on_hand_qty",
+      "label": "On hand",
+      "type": "number",
+      "expr": "f.on_hand_qty"
+     },
+     {
+      "key": "stock_value",
+      "label": "Stock value",
+      "type": "currency",
+      "expr": "f.stock_value"
+     }
+    ]
+   },
+   "warnings": [
+    {
+     "code": "negative_stock",
+     "when": "SUM(CASE WHEN f.on_hand_qty < 0 THEN 1 ELSE 0 END) > 0",
+     "message": "Some stock is negative (an oversell that has not been corrected)."
+    }
+   ]
+  },
+  "purchasing": {
+   "label": "Purchasing",
+   "table": "fact_purchasing",
+   "grain": "One stock receipt of a purchase line",
+   "date_dimension": "time",
+   "dimensions": {
+    "time": {
+     "fact_key": "date_key"
+    },
+    "product": {
+     "fact_key": "product_key"
+    },
+    "location": {
+     "fact_key": "location_key"
+    },
+    "supplier": {
+     "fact_key": "supplier_key"
+    }
+   },
+   "measures": {
+    "qty_received": {
+     "label": "Quantity received",
+     "kind": "additive",
+     "format": "quantity",
+     "decimals": 3,
+     "expr": "SUM(f.qty_received)"
+    },
+    "qty_rejected": {
+     "label": "Quantity rejected",
+     "kind": "additive",
+     "format": "quantity",
+     "decimals": 3,
+     "expr": "SUM(f.qty_rejected)"
+    },
+    "purchase_cost": {
+     "label": "Purchase cost",
+     "kind": "additive",
+     "format": "currency",
+     "decimals": 2,
+     "expr": "SUM(f.purchase_cost)"
+    },
+    "qty_delivered": {
+     "label": "Quantity delivered",
+     "kind": "additive",
+     "format": "quantity",
+     "decimals": 3,
+     "expr": "SUM(f.qty_received + f.qty_rejected)",
+     "hidden": true
+    },
+    "rejection_rate": {
+     "label": "Rejection rate %",
+     "kind": "ratio",
+     "numerator": "qty_rejected",
+     "denominator": "qty_delivered",
+     "scale": 100,
+     "format": "percent",
+     "decimals": 2
+    }
+   },
+   "default_measures": [
+    "purchase_cost",
+    "qty_received"
+   ],
+   "cost_completeness": null,
+   "drill_through": {
+    "order": [
+     [
+      "f.date_key",
+      "asc"
+     ],
+     [
+      "f.po_number",
+      "asc"
+     ],
+     [
+      "f.receipt_id",
+      "asc"
+     ]
+    ],
+    "columns": [
+     {
+      "key": "po_number",
+      "label": "Purchase order",
+      "type": "text",
+      "expr": "f.po_number"
+     },
+     {
+      "key": "date",
+      "label": "Received",
+      "type": "date",
+      "expr": "t.full_date"
+     },
+     {
+      "key": "supplier",
+      "label": "Supplier",
+      "type": "text",
+      "expr": "s.supplier"
+     },
+     {
+      "key": "product",
+      "label": "Product",
+      "type": "text",
+      "expr": "p.variant_label"
+     },
+     {
+      "key": "branch",
+      "label": "Branch",
+      "type": "text",
+      "expr": "l.branch"
+     },
+     {
+      "key": "qty_received",
+      "label": "Received",
+      "type": "number",
+      "expr": "f.qty_received"
+     },
+     {
+      "key": "qty_rejected",
+      "label": "Rejected",
+      "type": "number",
+      "expr": "f.qty_rejected"
+     },
+     {
+      "key": "purchase_cost",
+      "label": "Cost",
+      "type": "currency",
+      "expr": "f.purchase_cost"
+     }
+    ]
+   },
+   "warnings": []
+  },
+  "payments": {
+   "label": "Payments",
+   "table": "fact_payments",
+   "grain": "One recorded payment",
+   "date_dimension": "time",
+   "dimensions": {
+    "time": {
+     "fact_key": "date_key"
+    },
+    "time_of_day": {
+     "fact_key": "hour_key"
+    },
+    "location": {
+     "fact_key": "location_key"
+    },
+    "channel": {
+     "fact_key": "channel_key"
+    },
+    "payment_method": {
+     "fact_key": "payment_method_key"
+    }
+   },
+   "measures": {
+    "amount": {
+     "label": "Amount paid",
+     "kind": "additive",
+     "format": "currency",
+     "decimals": 2,
+     "expr": "SUM(f.amount)"
+    },
+    "payments": {
+     "label": "Payments",
+     "kind": "additive",
+     "format": "integer",
+     "decimals": 0,
+     "expr": "COUNT(*)"
+    },
+    "amount_on_cancelled": {
+     "label": "Paid on cancelled sales",
+     "kind": "additive",
+     "format": "currency",
+     "decimals": 2,
+     "expr": "SUM(f.amount) FILTER (WHERE f.is_on_cancelled_sale)"
+    },
+    "average_payment": {
+     "label": "Average payment",
+     "kind": "ratio",
+     "numerator": "amount",
+     "denominator": "payments",
+     "scale": 1,
+     "format": "currency",
+     "decimals": 2
+    }
+   },
+   "default_measures": [
+    "amount",
+    "payments"
+   ],
+   "cost_completeness": null,
+   "drill_through": {
+    "order": [
+     [
+      "f.date_key",
+      "asc"
+     ],
+     [
+      "f.hour_key",
+      "asc"
+     ],
+     [
+      "f.payment_id",
+      "asc"
+     ]
+    ],
+    "columns": [
+     {
+      "key": "date",
+      "label": "Date",
+      "type": "date",
+      "expr": "t.full_date"
+     },
+     {
+      "key": "hour",
+      "label": "Hour",
+      "type": "text",
+      "expr": "tod.hour_label"
+     },
+     {
+      "key": "branch",
+      "label": "Branch",
+      "type": "text",
+      "expr": "l.branch"
+     },
+     {
+      "key": "channel",
+      "label": "Channel",
+      "type": "text",
+      "expr": "ch.channel_label"
+     },
+     {
+      "key": "method",
+      "label": "Method",
+      "type": "text",
+      "expr": "pm.method_label"
+     },
+     {
+      "key": "amount",
+      "label": "Amount",
+      "type": "currency",
+      "expr": "f.amount"
+     }
+    ]
+   },
+   "warnings": []
+  }
+ },
+ "derived_measures": {
+  "inventory_turnover": {
+   "label": "Inventory turnover",
+   "cubes": [
+    "sales",
+    "inventory"
+   ],
+   "numerator": {
+    "cube": "sales",
+    "measure": "cost_amount"
+   },
+   "denominator": {
+    "cube": "inventory",
+    "measure": "stock_value",
+    "mode": "average_daily"
+   },
+   "scale": 1,
+   "format": "ratio",
+   "decimals": 2,
+   "note": "Cost of goods sold of costed lines divided by average daily stock value."
+  }
+ },
+ "presets": [
+  {
+   "key": "sales_trend_month",
+   "title": "Sales trend by month",
+   "modes": [
+    "org",
+    "group"
+   ],
+   "view": "line",
+   "request": {
+    "action": "query",
+    "cube": "sales",
+    "rows": [
+     {
+      "dimension": "time",
+      "level": "month"
+     }
+    ],
+    "columns": [],
+    "measures": [
+     "net_sales",
+     "gross_profit"
+    ],
+    "filters": [],
+    "totals": {
+     "grand": false,
+     "subtotals": false
+    }
+   }
+  },
+  {
+   "key": "gross_profit_line_quarter",
+   "title": "Gross profit by product line and quarter",
+   "modes": [
+    "group"
+   ],
+   "view": "stacked",
+   "request": {
+    "action": "query",
+    "cube": "sales",
+    "rows": [
+     {
+      "dimension": "time",
+      "level": "quarter"
+     }
+    ],
+    "columns": [
+     {
+      "dimension": "product",
+      "level": "product_line"
+     }
+    ],
+    "measures": [
+     "gross_profit"
+    ],
+    "filters": [],
+    "totals": {
+     "grand": false,
+     "subtotals": false
+    }
+   }
+  },
+  {
+   "key": "category_by_month",
+   "title": "Category by month",
+   "modes": [
+    "org"
+   ],
+   "view": "pivot",
+   "request": {
+    "action": "query",
+    "cube": "sales",
+    "rows": [
+     {
+      "dimension": "product",
+      "level": "category"
+     }
+    ],
+    "columns": [
+     {
+      "dimension": "time",
+      "level": "month"
+     }
+    ],
+    "measures": [
+     "net_sales"
+    ],
+    "filters": [],
+    "totals": {
+     "grand": false,
+     "subtotals": false
+    }
+   }
+  },
+  {
+   "key": "branch_ranking",
+   "title": "Branch ranking",
+   "modes": [
+    "org",
+    "group"
+   ],
+   "view": "bar",
+   "request": {
+    "action": "query",
+    "cube": "sales",
+    "rows": [
+     {
+      "dimension": "location",
+      "level": "branch"
+     }
+    ],
+    "columns": [],
+    "measures": [
+     "net_sales"
+    ],
+    "filters": [],
+    "totals": {
+     "grand": false,
+     "subtotals": false
+    },
+    "order_by": [
+     {
+      "by": "measure",
+      "key": "net_sales",
+      "direction": "desc"
+     }
+    ]
+   }
+  },
+  {
+   "key": "channel_mix",
+   "title": "Channel mix",
+   "modes": [
+    "org",
+    "group"
+   ],
+   "view": "share",
+   "request": {
+    "action": "query",
+    "cube": "sales",
+    "rows": [
+     {
+      "dimension": "channel",
+      "level": "channel"
+     }
+    ],
+    "columns": [],
+    "measures": [
+     "net_sales"
+    ],
+    "filters": [],
+    "totals": {
+     "grand": false,
+     "subtotals": false
+    }
+   }
+  },
+  {
+   "key": "customer_type_by_category",
+   "title": "Customer type by category",
+   "modes": [
+    "org"
+   ],
+   "view": "pivot",
+   "request": {
+    "action": "query",
+    "cube": "sales",
+    "rows": [
+     {
+      "dimension": "customer",
+      "level": "customer_type"
+     }
+    ],
+    "columns": [
+     {
+      "dimension": "product",
+      "level": "category"
+     }
+    ],
+    "measures": [
+     "net_sales"
+    ],
+    "filters": [],
+    "totals": {
+     "grand": false,
+     "subtotals": false
+    }
+   }
+  },
+  {
+   "key": "weekday_by_hour_pos",
+   "title": "Weekday by hour (POS)",
+   "modes": [
+    "org",
+    "group"
+   ],
+   "view": "pivot",
+   "request": {
+    "action": "query",
+    "cube": "sales",
+    "rows": [
+     {
+      "dimension": "time",
+      "level": "weekday"
+     }
+    ],
+    "columns": [
+     {
+      "dimension": "time_of_day",
+      "level": "hour"
+     }
+    ],
+    "measures": [
+     "net_sales"
+    ],
+    "filters": [
+     {
+      "dimension": "channel",
+      "level": "channel",
+      "operator": "eq",
+      "values": [
+       "pos"
+      ],
+      "origin": "slice"
+     }
+    ],
+    "totals": {
+     "grand": false,
+     "subtotals": false
+    }
+   }
+  },
+  {
+   "key": "sales_vs_stock",
+   "title": "Sales against stock",
+   "modes": [
+    "org"
+   ],
+   "view": "pivot",
+   "request": {
+    "action": "drill_across",
+    "rows": [
+     {
+      "dimension": "time",
+      "level": "month"
+     },
+     {
+      "dimension": "product",
+      "level": "department"
+     }
+    ],
+    "columns": [],
+    "measures": {
+     "sales": [
+      "net_sales"
+     ],
+     "inventory": [
+      "stock_value"
+     ]
+    },
+    "filters": [],
+    "totals": {
+     "grand": false,
+     "subtotals": false
+    },
+    "options": {
+     "time_aggregation": "end_of_period"
+    }
+   }
+  }
+ ]
+}
