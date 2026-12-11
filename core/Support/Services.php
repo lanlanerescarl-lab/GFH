@@ -31,6 +31,7 @@ use Gfh\Core\Service\AuthService;
 use Gfh\Core\Service\CustomerAccountService;
 use Gfh\Core\Service\OrganizationContractReader;
 use Gfh\Core\Service\OrganizationReaderFactory;
+use Gfh\Core\Service\OlapHostService;
 use Gfh\Core\Service\OrganizationRegistry;
 use Gfh\Core\Service\PasswordResetService;
 use Gfh\Core\Service\PermissionService;
@@ -459,6 +460,18 @@ final class Services
         return $this->once('connection-target-guard', fn (): ConnectionTargetGuard => new ConnectionTargetGuard(
             $this->app->config(),
             $this->dnsResolver,
+        ));
+    }
+
+    /** OLAP host bridge (group & org OlapApi instances + permission mapping). */
+    public function olapHost(): OlapHostService
+    {
+        return $this->once('olap-host', fn (): OlapHostService => new OlapHostService(
+            $this->app->path('core/Olap/olap-catalog.json'),
+            new SuperAdminOrganizationRepository($this->core()),
+            $this->organizationReaderFactory(),
+            $this->permissions(),
+            $this->app->logger(),
         ));
     }
 

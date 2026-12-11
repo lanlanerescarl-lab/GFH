@@ -47,6 +47,7 @@ use Gfh\Core\Controller\SuperAdmin\AuditController as SuperAdminAuditController;
 use Gfh\Core\Controller\SuperAdmin\AuthController as SuperAdminAuthController;
 use Gfh\Core\Controller\SuperAdmin\OrganizationsController as SuperAdminOrganizationsController;
 use Gfh\Core\Controller\SuperAdmin\OverviewController as SuperAdminOverviewController;
+use Gfh\Core\Controller\SuperAdmin\AnalysisController as SuperAdminAnalysisController;
 use Gfh\Core\Controller\SuperAdmin\ReportsController as SuperAdminReportsController;
 use Gfh\Core\Controller\SuperAdmin\SettingsController as SuperAdminSettingsController;
 use Gfh\Core\Controller\SuperAdmin\UsersController as SuperAdminUsersController;
@@ -117,6 +118,7 @@ return static function (Router $router, App $app, ?Services $services = null): v
     $superAdminAuth = new SuperAdminAuthController($services);
     $superAdminOverview = new SuperAdminOverviewController($services);
     $superAdminOrganizations = new SuperAdminOrganizationsController($services);
+    $superAdminAnalysis = new SuperAdminAnalysisController($services);
     $superAdminReports = new SuperAdminReportsController($services);
     $superAdminUsers = new SuperAdminUsersController($services);
     $superAdminAudit = new SuperAdminAuditController($services);
@@ -125,7 +127,7 @@ return static function (Router $router, App $app, ?Services $services = null): v
     // Super Admin group console (SA.1a). Registered before /{org} so /superadmin/... is never treated as an
     // organization slug. Uses the shared staff session (gfh_staff) and never opens an organization database.
     $router->group('/superadmin', static function (Router $r) use (
-        $superAdminAuth, $superAdminOverview, $superAdminOrganizations, $superAdminReports,
+        $superAdminAuth, $superAdminAnalysis, $superAdminOverview, $superAdminOrganizations, $superAdminReports,
         $superAdminUsers, $superAdminAudit, $superAdminSettings,
         $staffSession, $csrf, $requireGroup,
     ): void {
@@ -144,6 +146,9 @@ return static function (Router $router, App $app, ?Services $services = null): v
         $r->post('/organizations/{slug}/activate', static fn (Request $q) => $superAdminOrganizations->activate($q), $groupWrite);
         $r->get('/organizations/{slug}', static fn (Request $q) => $superAdminOrganizations->show($q), $groupPage);
         $r->get('/reports', static fn (Request $q) => $superAdminReports->index($q), $groupPage);
+        $r->get('/analysis', static fn (Request $q) => $superAdminAnalysis->index($q), $groupPage);
+        $r->post('/api/analysis', static fn (Request $q) => $superAdminAnalysis->api($q), $groupWrite);
+        $r->post('/api/analysis/export', static fn (Request $q) => $superAdminAnalysis->export($q), $groupWrite);
         $r->get('/users', static fn (Request $q) => $superAdminUsers->index($q), $groupPage);
         $r->get('/users/new-staff', static fn (Request $q) => $superAdminUsers->newStaffForm($q), $groupPage);
         $r->post('/users/staff', static fn (Request $q) => $superAdminUsers->createStaff($q), $groupWrite);

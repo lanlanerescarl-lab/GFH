@@ -117,10 +117,12 @@ final class OrganizationReaderFactory
                 \PDO::ATTR_TIMEOUT => self::CONNECT_TIMEOUT_SECONDS,
             ]);
 
-            $pdo->exec("SET TIME ZONE 'UTC'");
-            $pdo->exec('SET statement_timeout = ' . self::STATEMENT_TIMEOUT_MS);
-            $pdo->exec('SET default_transaction_read_only = on');
-            $pdo->exec('SET application_name = ' . $pdo->quote('gfh-sa-reader-' . $safeSlug));
+            $pdo->exec(
+                "SET TIME ZONE 'UTC'; "
+                . 'SET statement_timeout = ' . self::STATEMENT_TIMEOUT_MS . '; '
+                . 'SET default_transaction_read_only = on; '
+                . 'SET application_name = ' . $pdo->quote('gfh-sa-reader-' . $safeSlug),
+            );
 
             return $pdo;
         } catch (\Throwable $exception) {

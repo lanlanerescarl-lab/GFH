@@ -1,5 +1,5 @@
 # Replace 'gfh-changeme' with your own unique Fly app name before the first deploy.
-app = 'gfh-changeme'
+app = 'gfh-super-admin'
 
 # The region must be the one your Supabase projects are in, so the database is close to the app:
 # 'sin' for Singapore (ap-southeast-1), 'nrt' for Tokyo (ap-northeast-1).

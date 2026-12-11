@@ -12,6 +12,7 @@ require_once __DIR__ . '/Autoloader.php';
 
 $autoloader = new Autoloader();
 $autoloader->addNamespace('Gfh\\Core', __DIR__);
+$autoloader->addNamespace('Olap', __DIR__ . '/Olap');
 $autoloader->register();
 
 return App::boot(dirname(__DIR__));
