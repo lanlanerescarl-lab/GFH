@@ -9,9 +9,9 @@ use Gfh\Core\Support\Logger;
 /**
  * Read-only Super Admin reader for an organization's org_contract views.
  *
- * Exposes typed methods that read only org_contract.contract_info, org_contract.kpis,
- * org_contract.order_stage_counts, org_contract.alerts, and org_contract.measures through
- * OrganizationReaderFactory (gfh_reader). Memoizes results per organization per request,
+ * Exposes typed methods that read only org_contract.contract_info, org_contract.daily_sales,
+ * org_contract.kpis, org_contract.order_stage_counts, org_contract.alerts, and org_contract.measures
+ * through OrganizationReaderFactory (gfh_reader). Memoizes results per organization per request,
  * enforces contract_version === 1, and logs only exception class + organization slug on errors.
  */
 final class OrganizationContractReader
@@ -198,6 +198,63 @@ final class OrganizationContractReader
     }
 
     /**
+     * Reads org_contract.daily_sales for an inclusive Asia/Manila calendar date range (YYYY-MM-DD).
+     * Data shape when ok: list<array{
+     *     date: string,
+     *     net_revenue: string,
+     *     cost: string,
+     *     gross_profit: string,
+     *     units: string,
+     *     orders: int,
+     *     cost_complete_pct: ?string,
+     * }>.
+     */
+    public function dailySales(string $slug, string $from, string $to): OrganizationContractResult
+    {
+        if (!self::isValidDateString($from) || !self::isValidDateString($to) || $from > $to) {
+            throw new \InvalidArgumentException('dailySales requires valid YYYY-MM-DD dates with from <= to.');
+        }
+
+        return $this->readView(
+            $slug,
+            'daily_sales:' . $from . ':' . $to,
+            function (\PDO $pdo, OrganizationContractResult $contract) use ($from, $to): OrganizationContractResult {
+                $statement = $pdo->prepare(
+                    'SELECT date, net_revenue, cost, gross_profit, units, orders, cost_complete_pct '
+                    . 'FROM org_contract.daily_sales '
+                    . 'WHERE date >= :from AND date <= :to '
+                    . 'ORDER BY date ASC',
+                );
+                $statement->execute([
+                    'from' => $from,
+                    'to' => $to,
+                ]);
+
+                $rows = [];
+                foreach ($statement->fetchAll() as $row) {
+                    $date = (string) ($row['date'] ?? '');
+                    if ($date === '' || $date < $from || $date > $to) {
+                        continue;
+                    }
+
+                    $pct = $row['cost_complete_pct'] ?? null;
+                    $rows[] = [
+                        'date' => $date,
+                        'net_revenue' => isset($row['net_revenue']) && $row['net_revenue'] !== null ? (string) $row['net_revenue'] : '0.00',
+                        'cost' => isset($row['cost']) && $row['cost'] !== null ? (string) $row['cost'] : '0.00',
+                        'gross_profit' => isset($row['gross_profit']) && $row['gross_profit'] !== null ? (string) $row['gross_profit'] : '0.00',
+                        'units' => isset($row['units']) && $row['units'] !== null ? (string) $row['units'] : '0.000',
+                        'orders' => (int) ($row['orders'] ?? 0),
+                        'cost_complete_pct' => $pct !== null && (string) $pct !== '' ? (string) $pct : null,
+                    ];
+                }
+
+                return OrganizationContractResult::ok($rows, $contract->asOf);
+            },
+        );
+    }
+
+    /**
      * @param callable(\PDO, OrganizationContractResult): OrganizationContractResult $reader
      */
     private function readView(string $slug, string $view, callable $reader): OrganizationContractResult
@@ -225,6 +282,17 @@ final class OrganizationContractReader
 
             return $this->results[$cacheKey] = OrganizationContractResult::unreachable();
         }
+    }
+
+    private static function isValidDateString(string $value): bool
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+            return false;
+        }
+
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $value, new \DateTimeZone('UTC'));
+
+        return $parsed !== false && $parsed->format('Y-m-d') === $value;
     }
 
     private function logReadFailure(string $slug, string $exceptionClass): void

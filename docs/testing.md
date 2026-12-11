@@ -953,3 +953,21 @@ Start the local server (`php -S localhost:8000 -t public`) and open any page in 
 1. Open the browser DevTools **Network** tab with **Disable cache** unticked and reload the page.
 2. Confirm the four preloaded WOFF2 files (`inter-regular.woff2`, `inter-semibold.woff2`, `source-serif-4-semibold.woff2`, `source-serif-4-bold.woff2`) show **Initiator: preload** (or equivalent preload initiator) and start downloading at the same time as the stylesheets.
 3. Watch the page title and headings during first paint and reload: confirm the title no longer changes size or shifts sideways after the first paint.
+
+
+## Batch SA.3b-1 Super Admin sales consolidation logic: the tests that check it
+
+Status: written, not run: owner check pending (no PHP, PHPUnit, or PostgreSQL available in the builder environment). No migration, no grant edit, no route change, no page/view change, and no asset change.
+
+- `tests/Unit/SuperAdminBatch3b1UnitTest.php` (not run — no PHP available):
+  - `SuperAdminPeriod`: Asia/Manila boundaries (16:30 UTC -> next Manila day), `today` / `month_to_date` / `last_30_days` presets, `day` / `month` / `year` / `range` edges (including leap-year Feb 2024 vs 2026), equal-length prior periods, and field errors (without throwing) for invalid inputs (`2026-02-30`, `2026-13`, `from > to`, etc.).
+  - `SuperAdminConsolidationService`: fixed-fixture aggregation across three organizations (full completeness, partial completeness, and no sales), exact decimal string totals with zero PHP floats, net-sales-weighted group `cost_complete_pct` (`"weighted by net sales"`), `"No sales in period"` (never `0%` or `0.00` profit), prior-period comparison and variance, and per-day series.
+  - Failure handling & permissions: `unreachable`, `not_connected`, and `contract_mismatch` organizations are excluded with their state; all-down returns a clean empty result; unauthorized actors receive 403 and invalid periods return field errors before contacting any organization; each organization is contacted at most once per request with read-only SQL only.
+- `tests/Database/SuperAdminBatch3b1Test.php` (not run — no PHP available):
+  - `Services::superAdminConsolidation()` registration against real PostgreSQL core DB (never calling the app connection factory).
+  - Multi-organization consolidation across connected and failed (`unreachable`, `not_connected`, `contract_mismatch`) organizations with single-contact memoization, read-only `org_contract.*` SQL only, and zero floats.
+  - Role matrix (`super_admin` and `group_viewer` allowed; org roles refused 403 without contacting any organization) and live `gfh_reader` `dailySales()` check against `gfh_org_test` (when `GFH_TEST_READER_URL` is set).
+
+## Browser hand-check, Batch SA.3b-1 Super Admin sales consolidation logic
+
+No Super Admin pages or templates change in SA.3b-1 (pure consolidation logic only). After running the PHPUnit suites, confirm `/superadmin` and `/superadmin/reports` still load normally with no PHP warnings or errors.
