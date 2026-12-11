@@ -71,6 +71,7 @@ async function mount(element, options = {}) {
   let busy = null;
   let searchTimer = null;
   let disposed = false;
+  const queryCache = new Map();
 
   // ---------------------------------------------------------------- running a query
   async function run() {
@@ -79,10 +80,19 @@ async function mount(element, options = {}) {
       store.set({ status: 'error', result: null, error: new ApiError({ code: 'validation_failed', message: 'Choose at least one organization.' }, 422) });
       return;
     }
+    const payload = s.across ? toAcross(s) : toQuery(s);
+    const cacheKey = JSON.stringify(payload);
+    if (queryCache.has(cacheKey)) {
+      const cached = queryCache.get(cacheKey);
+      store.set({ status: isEmptyResult(cached) ? 'empty' : 'ok', result: cached, error: null, notice: null });
+      return;
+    }
     store.set({ status: 'loading', error: null, notice: null });
     try {
-      const data = await api.call(s.across ? toAcross(s) : toQuery(s), 'query');
+      const data = await api.call(payload, 'query');
       if (disposed) return;
+      if (queryCache.size >= 20) queryCache.delete(queryCache.keys().next().value);
+      queryCache.set(cacheKey, data);
       store.set({ status: isEmptyResult(data) ? 'empty' : 'ok', result: data, error: null });
     } catch (error) {
       if (error.name === 'AbortError' || disposed) return;
@@ -241,6 +251,7 @@ async function mount(element, options = {}) {
   // ---------------------------------------------------------------- header actions
   async function refreshData() {
     busy = 'refresh';
+    queryCache.clear();
     renderHeader();
     try {
       if (store.get().mode === 'group') await api.call({ action: 'status' });

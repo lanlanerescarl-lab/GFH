@@ -15,6 +15,9 @@ use RuntimeException;
  */
 final class GfhOlapConnectionProvider implements ConnectionProvider
 {
+    /** @var list<array{slug: string, name: string}>|null */
+    private ?array $cachedOrganizations = null;
+
     public function __construct(
         private readonly SuperAdminOrganizationRepository $organizations,
         private readonly OrganizationReaderFactory $readers,
@@ -24,6 +27,10 @@ final class GfhOlapConnectionProvider implements ConnectionProvider
     /** @return list<array{slug: string, name: string}> */
     public function organizations(): array
     {
+        if ($this->cachedOrganizations !== null) {
+            return $this->cachedOrganizations;
+        }
+
         $out = [];
         foreach ($this->organizations->list(null, 'active') as $org) {
             $out[] = [
@@ -32,7 +39,7 @@ final class GfhOlapConnectionProvider implements ConnectionProvider
             ];
         }
 
-        return $out;
+        return $this->cachedOrganizations = $out;
     }
 
     public function connect(string $slug): \PDO
