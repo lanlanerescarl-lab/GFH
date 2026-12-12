@@ -39,9 +39,20 @@ async function mount(element, options = {}) {
   element.classList.add('olap');
   element.replaceChildren(h('p', { class: 'olap-note', role: 'status' }, 'Loading the analysis\u2026'));
 
+  const catalogKey = `olap:catalog:${mode}:${apiBase}`;
   let catalog;
   try {
-    catalog = await api.call({ action: 'catalog' });
+    const raw = sessionStorage.getItem(catalogKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && (Date.now() - parsed.ts) < 300000 && parsed.catalog) catalog = parsed.catalog;
+    }
+  } catch { /* ignore storage errors */ }
+  try {
+    if (!catalog) {
+      catalog = await api.call({ action: 'catalog' });
+      try { sessionStorage.setItem(catalogKey, JSON.stringify({ ts: Date.now(), catalog })); } catch { /* ignore */ }
+    }
   } catch (error) {
     element.replaceChildren(h('div', { class: 'olap-card olap-error', role: 'alert' },
       h('h1', {}, 'The analysis could not be opened'), h('p', {}, error.message),
@@ -92,7 +103,7 @@ async function mount(element, options = {}) {
     try {
       const data = await api.call(payload, 'query');
       if (disposed) return;
-      if (queryCache.size >= 20) queryCache.delete(queryCache.keys().next().value);
+      if (queryCache.size >= 50) queryCache.delete(queryCache.keys().next().value);
       queryCache.set(cacheKey, data);
       store.set({ status: isEmptyResult(data) ? 'empty' : 'ok', result: data, error: null });
     } catch (error) {
@@ -254,6 +265,7 @@ async function mount(element, options = {}) {
   async function refreshData() {
     busy = 'refresh';
     queryCache.clear();
+    try { sessionStorage.removeItem(catalogKey); } catch { /* ignore */ }
     renderHeader();
     try {
       if (store.get().mode === 'group') await api.call({ action: 'status' });
